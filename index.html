@@ -349,7 +349,7 @@ done
 <p><strong>Alternative plus stricte</strong> : ne rien ouvrir dans <code>openshift-config-managed</code>. Les candidats vous envoient leur fichier <code>dashboard-$NS.yaml</code> et vous l'appliquez vous-même.</p>
 </div>
 <h3>0.4 Installer le Grafana Operator (étape 7)</h3>
-<p>Dans la console : <strong>Administrator → Operators → OperatorHub</strong>, chercher <strong>Grafana Operator</strong> (catalogue community), installer en mode <strong>All namespaces on the cluster</strong>. Vérification :</p>
+<p>Dans la console : <strong>Ecosystem → Software Catalog</strong> (anciennes versions d'OKD : <strong>Operators → OperatorHub</strong>), chercher <strong>grafana</strong> puis la tuile <strong>Grafana Operator</strong> (catalogue community), installer en mode <strong>All namespaces on the cluster</strong>. Vérification :</p>
 <div class="code"><div class="clang">bash<button class="copy">Copier</button></div><pre><code class="language-bash">oc get crd | grep grafana.integreatly.org
 # Attendu : grafanas, grafanadatasources, grafanadashboards, grafanafolders...
 </code></pre></div>
