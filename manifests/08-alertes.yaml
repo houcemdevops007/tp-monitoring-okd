@@ -1,0 +1,36 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: boutique-alertes
+spec:
+  groups:
+  - name: boutique
+    rules:
+    - alert: BoutiqueIndisponible
+      expr: sum(up{job="boutique"}) == 0 or absent(up{job="boutique"})
+      for: 1m
+      labels:
+        severity: critical
+      annotations:
+        summary: "La boutique ne répond plus"
+        description: "Aucun pod boutique n'est collecté depuis 1 minute."
+    - alert: BoutiqueTauxErreurEleve
+      expr: |
+        sum(rate(boutique_http_requests_total{code=~"5.."}[5m]))
+          / sum(rate(boutique_http_requests_total[5m])) > 0.10
+      for: 2m
+      labels:
+        severity: warning
+      annotations:
+        summary: "Plus de 10 % d'erreurs sur la boutique"
+        description: "{{ $value | humanizePercentage }} des requêtes échouent."
+    - alert: BoutiqueLatenceElevee
+      expr: |
+        histogram_quantile(0.95,
+          sum by (le) (rate(boutique_http_request_duration_seconds_bucket[5m]))) > 1
+      for: 3m
+      labels:
+        severity: warning
+      annotations:
+        summary: "Latence p95 supérieure à 1 s"
+        description: "p95 actuel : {{ $value | humanizeDuration }}."

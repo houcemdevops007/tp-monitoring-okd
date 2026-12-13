@@ -1,0 +1,71 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dashboard-${NS}
+  namespace: openshift-config-managed
+  labels:
+    console.openshift.io/dashboard: "true"
+    console.openshift.io/odc-dashboard: "true"
+data:
+  boutique-${NS}.json: |
+    {
+      "title": "Boutique - ${NS}",
+      "tags": ["boutique"],
+      "time": {"from": "now-30m", "to": "now"},
+      "refresh": "30s",
+      "rows": [
+        {
+          "title": "Vue d'ensemble",
+          "panels": [
+            {"id": 1, "type": "singlestat", "title": "Pods disponibles", "span": 3, "decimals": 0, "format": "short",
+             "targets": [{"expr": "sum(up{namespace='${NS}',job='boutique'})"}]},
+            {"id": 2, "type": "singlestat", "title": "Requêtes / s", "span": 3, "decimals": 1, "format": "short",
+             "targets": [{"expr": "sum(rate(boutique_http_requests_total{namespace='${NS}'}[2m]))"}]},
+            {"id": 3, "type": "singlestat", "title": "Taux d'erreur (%)", "span": 3, "decimals": 1, "format": "percent",
+             "targets": [{"expr": "100 * sum(rate(boutique_http_requests_total{namespace='${NS}',code=~'5..'}[5m])) / sum(rate(boutique_http_requests_total{namespace='${NS}'}[5m]))"}]},
+            {"id": 4, "type": "singlestat", "title": "Latence p95 (s)", "span": 3, "decimals": 2, "format": "s",
+             "targets": [{"expr": "histogram_quantile(0.95, sum by (le) (rate(boutique_http_request_duration_seconds_bucket{namespace='${NS}'}[5m])))"}]}
+          ]
+        },
+        {
+          "title": "Trafic",
+          "panels": [
+            {"id": 5, "type": "graph", "title": "Requêtes / s par route", "span": 6,
+             "targets": [{"expr": "sum by (route) (rate(boutique_http_requests_total{namespace='${NS}'}[2m]))", "legendFormat": "{{route}}"}]},
+            {"id": 6, "type": "graph", "title": "Erreurs 5xx / s par route", "span": 6,
+             "targets": [{"expr": "sum by (route) (rate(boutique_http_requests_total{namespace='${NS}',code=~'5..'}[2m]))", "legendFormat": "{{route}}"}]}
+          ]
+        },
+        {
+          "title": "Performance",
+          "panels": [
+            {"id": 7, "type": "graph", "title": "Latence p50 / p95 / p99 (s)", "span": 6,
+             "targets": [
+               {"expr": "histogram_quantile(0.50, sum by (le) (rate(boutique_http_request_duration_seconds_bucket{namespace='${NS}'}[5m])))", "legendFormat": "p50"},
+               {"expr": "histogram_quantile(0.95, sum by (le) (rate(boutique_http_request_duration_seconds_bucket{namespace='${NS}'}[5m])))", "legendFormat": "p95"},
+               {"expr": "histogram_quantile(0.99, sum by (le) (rate(boutique_http_request_duration_seconds_bucket{namespace='${NS}'}[5m])))", "legendFormat": "p99"}
+             ]},
+            {"id": 8, "type": "graph", "title": "Requêtes / s par pod", "span": 6,
+             "targets": [{"expr": "sum by (pod) (rate(boutique_http_requests_total{namespace='${NS}'}[2m]))", "legendFormat": "{{pod}}"}]}
+          ]
+        },
+        {
+          "title": "Métier",
+          "panels": [
+            {"id": 9, "type": "graph", "title": "Commandes / min par produit", "span": 6,
+             "targets": [{"expr": "60 * sum by (produit) (rate(boutique_commandes_total{namespace='${NS}'}[5m]))", "legendFormat": "{{produit}}"}]},
+            {"id": 10, "type": "graph", "title": "Paniers actifs", "span": 6,
+             "targets": [{"expr": "sum(boutique_paniers_actifs{namespace='${NS}'})", "legendFormat": "paniers"}]}
+          ]
+        },
+        {
+          "title": "Ressources",
+          "panels": [
+            {"id": 11, "type": "graph", "title": "CPU par pod (cœurs)", "span": 6,
+             "targets": [{"expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace='${NS}',container='boutique'}[5m]))", "legendFormat": "{{pod}}"}]},
+            {"id": 12, "type": "graph", "title": "Mémoire par pod", "span": 6, "yaxes": [{"format": "bytes"}, {"format": "short"}],
+             "targets": [{"expr": "sum by (pod) (container_memory_working_set_bytes{namespace='${NS}',container='boutique'})", "legendFormat": "{{pod}}"}]}
+          ]
+        }
+      ]
+    }

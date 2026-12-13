@@ -1,0 +1,36 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: generateur-trafic
+  labels:
+    app: generateur-trafic
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: generateur-trafic
+  template:
+    metadata:
+      labels:
+        app: generateur-trafic
+    spec:
+      containers:
+      - name: curl
+        image: registry.access.redhat.com/ubi9/ubi-minimal:latest
+        command: ["/bin/bash", "-c"]
+        args:
+        - |
+          while true; do
+            curl -s -o /dev/null http://boutique:8080/
+            curl -s -o /dev/null http://boutique:8080/commande
+            [ $((RANDOM % 5)) -eq 0 ] && curl -s -o /dev/null http://boutique:8080/erreur
+            [ $((RANDOM % 10)) -eq 0 ] && curl -s -o /dev/null http://boutique:8080/lent
+            sleep 0.5
+          done
+        resources:
+          requests:
+            cpu: 10m
+            memory: 16Mi
+          limits:
+            cpu: 100m
+            memory: 64Mi

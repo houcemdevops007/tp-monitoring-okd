@@ -1,0 +1,32 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dashboard-${NS}
+  namespace: openshift-config-managed
+  labels:
+    console.openshift.io/dashboard: "true"
+    console.openshift.io/odc-dashboard: "true"
+data:
+  boutique-${NS}.json: |
+    {
+      "title": "Boutique - ${NS}",
+      "tags": ["boutique"],
+      "time": {"from": "now-30m", "to": "now"},
+      "refresh": "30s",
+      "rows": [
+        {
+          "title": "Trafic",
+          "panels": [
+            {
+              "id": 1,
+              "type": "graph",
+              "title": "Requêtes par seconde, par route",
+              "span": 12,
+              "targets": [
+                {"expr": "sum by (route) (rate(boutique_http_requests_total{namespace='${NS}'}[2m]))", "legendFormat": "{{route}}"}
+              ]
+            }
+          ]
+        }
+      ]
+    }

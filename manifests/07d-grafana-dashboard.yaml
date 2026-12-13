@@ -1,0 +1,45 @@
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: boutique
+spec:
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana-${NS}
+  json: |
+    {
+      "title": "Boutique - ${NS}",
+      "uid": "boutique-${NS}",
+      "time": {"from": "now-30m", "to": "now"},
+      "refresh": "30s",
+      "schemaVersion": 39,
+      "panels": [
+        {"id": 1, "type": "stat", "title": "Pods disponibles", "gridPos": {"x": 0, "y": 0, "w": 6, "h": 4},
+         "targets": [{"refId": "A", "expr": "sum(up{job='boutique'})"}]},
+        {"id": 2, "type": "stat", "title": "Requêtes / s", "gridPos": {"x": 6, "y": 0, "w": 6, "h": 4},
+         "fieldConfig": {"defaults": {"unit": "reqps", "decimals": 1}},
+         "targets": [{"refId": "A", "expr": "sum(rate(boutique_http_requests_total[2m]))"}]},
+        {"id": 3, "type": "stat", "title": "Taux d'erreur", "gridPos": {"x": 12, "y": 0, "w": 6, "h": 4},
+         "fieldConfig": {"defaults": {"unit": "percent", "decimals": 1,
+           "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 5}, {"color": "red", "value": 10}]}}},
+         "targets": [{"refId": "A", "expr": "100 * sum(rate(boutique_http_requests_total{code=~'5..'}[5m])) / sum(rate(boutique_http_requests_total[5m]))"}]},
+        {"id": 4, "type": "stat", "title": "Latence p95", "gridPos": {"x": 18, "y": 0, "w": 6, "h": 4},
+         "fieldConfig": {"defaults": {"unit": "s", "decimals": 2,
+           "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}]}}},
+         "targets": [{"refId": "A", "expr": "histogram_quantile(0.95, sum by (le) (rate(boutique_http_request_duration_seconds_bucket[5m])))"}]},
+        {"id": 5, "type": "timeseries", "title": "Requêtes / s par route", "gridPos": {"x": 0, "y": 4, "w": 12, "h": 8},
+         "fieldConfig": {"defaults": {"unit": "reqps"}},
+         "targets": [{"refId": "A", "expr": "sum by (route) (rate(boutique_http_requests_total[2m]))", "legendFormat": "{{route}}"}]},
+        {"id": 6, "type": "timeseries", "title": "Latence p50 / p95 / p99", "gridPos": {"x": 12, "y": 4, "w": 12, "h": 8},
+         "fieldConfig": {"defaults": {"unit": "s"}},
+         "targets": [
+           {"refId": "A", "expr": "histogram_quantile(0.50, sum by (le) (rate(boutique_http_request_duration_seconds_bucket[5m])))", "legendFormat": "p50"},
+           {"refId": "B", "expr": "histogram_quantile(0.95, sum by (le) (rate(boutique_http_request_duration_seconds_bucket[5m])))", "legendFormat": "p95"},
+           {"refId": "C", "expr": "histogram_quantile(0.99, sum by (le) (rate(boutique_http_request_duration_seconds_bucket[5m])))", "legendFormat": "p99"}]},
+        {"id": 7, "type": "barchart", "title": "Commandes sur 15 min par produit", "gridPos": {"x": 0, "y": 12, "w": 12, "h": 8},
+         "targets": [{"refId": "A", "expr": "sum by (produit) (increase(boutique_commandes_total[15m]))", "legendFormat": "{{produit}}", "instant": true, "format": "table"}]},
+        {"id": 8, "type": "timeseries", "title": "Mémoire par pod", "gridPos": {"x": 12, "y": 12, "w": 12, "h": 8},
+         "fieldConfig": {"defaults": {"unit": "bytes"}},
+         "targets": [{"refId": "A", "expr": "sum by (pod) (container_memory_working_set_bytes{container='boutique'})", "legendFormat": "{{pod}}"}]}
+      ]
+    }
