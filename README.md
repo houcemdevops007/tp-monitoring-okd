@@ -43,7 +43,7 @@ TP progressif : chaque candidat déploie dans **son propre projet OKD** une appl
 **Formateur** (une fois, avant la séance) :
 
 ```bash
-export NB=20 PREFIXE=candidat          # candidat01 … candidat20
+# Les projets tp-etudiant* sont trouvés automatiquement (autre préfixe : export PREFIXE_PROJET=...)
 ./formateur/01-activer-monitoring.sh
 ./formateur/02-droits-candidats.sh
 ./formateur/installer-operateur.sh grafana-operator
@@ -54,7 +54,8 @@ export NB=20 PREFIXE=candidat          # candidat01 … candidat20
 
 ```bash
 git clone https://github.com/houcemdevops007/tp-monitoring-okd.git && cd tp-monitoring-okd
-oc login https://api.<votre-cluster>:6443 -u candidat01
+oc login https://api.<votre-cluster>:6443 -u etudiant01
+oc project tp-etudiant01
 export NS=$(oc project -q)
 
 ./scripts/02-build-et-deploiement.sh                         # étape 2
