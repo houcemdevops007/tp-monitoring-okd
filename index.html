@@ -1,0 +1,1435 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TP OKD – Créer un dashboard de supervision pour une application</title>
+<style>
+:root{
+  --bg:#f3f4f6; --card:#fff; --ink:#151515; --muted:#5a5f66; --line:#e2e4e8;
+  --brand:#c9190b; --blue:#0066cc; --blue-soft:#e7f1fa; --green:#3e8635; --orange:#ec7a08;
+  --code-bg:#1b1e23; --code-ink:#e6e6e6; --side:270px;
+  --font:"Red Hat Text","Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+  --mono:"Red Hat Mono","JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:20px}
+body{margin:0;font-family:var(--font);color:var(--ink);background:var(--bg);line-height:1.6;font-size:16px}
+a{color:var(--blue)}
+/* ---------- sidebar ---------- */
+.side{position:fixed;inset:0 auto 0 0;width:var(--side);background:#151515;color:#d2d2d2;display:flex;flex-direction:column;z-index:10}
+.brand{padding:22px 20px 16px;border-bottom:1px solid #2a2d31}
+.brand .k{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#8a8d90}
+.brand .t{font-weight:700;color:#fff;font-size:17px;line-height:1.3;margin-top:4px}
+.brand .t span{color:#ee0000}
+.side nav{overflow:auto;padding:10px 10px 20px;flex:1}
+.side nav a{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:6px;color:#c7c7c7;text-decoration:none;font-size:14px;line-height:1.3}
+.side nav a:hover{background:#25282c;color:#fff}
+.side nav a.on{background:#2b3a4a;color:#fff}
+.side nav a .n{flex:0 0 26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:#2a2d31;color:#fff}
+.side nav a.on .n{background:var(--blue)}
+.side nav a.done .n{background:var(--green)}
+.prog{padding:14px 20px;border-top:1px solid #2a2d31;font-size:12px;color:#8a8d90}
+.bar{height:6px;background:#2a2d31;border-radius:3px;margin-top:6px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#0066cc,#3e8635);transition:width .3s}
+.menu-btn{display:none}
+/* ---------- main ---------- */
+main.page{margin-left:var(--side);padding:0 40px 80px;max-width:calc(var(--side) + 1060px)}
+.hero{margin:0 -40px 28px;padding:48px 40px 40px;background:radial-gradient(circle at 85% 20%,#2b3a4a 0,#151515 60%);color:#fff}
+.hero .eyebrow{display:inline-block;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#ff8a80;border:1px solid #5c2a26;border-radius:20px;padding:3px 12px}
+.hero h1{font-size:38px;line-height:1.15;margin:14px 0 10px;max-width:820px}
+.hero p{color:#c7c7c7;max-width:760px;margin:0 0 20px;font-size:17px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips span{background:#ffffff14;border:1px solid #ffffff22;border-radius:20px;padding:4px 12px;font-size:13px}
+.sign{margin-top:22px;font-size:14px;color:#a9adb2}
+.sign b{color:#fff}
+section.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 36px 30px;margin-bottom:26px;box-shadow:0 1px 2px #0000000a}
+h2{font-size:26px;margin:26px 0 8px;padding-bottom:10px;border-bottom:3px solid var(--brand);display:inline-block}
+h3{font-size:19px;margin:30px 0 8px}
+p.who{display:inline-block;margin:6px 0 4px;font-size:13px;font-weight:600;color:var(--blue);background:var(--blue-soft);border-radius:20px;padding:3px 12px}
+p.who.formateur{color:#8f4700;background:#fdf1e3}
+code{font-family:var(--mono);font-size:.88em;background:#f0f1f3;border:1px solid #e3e5e8;border-radius:4px;padding:1px 5px}
+.tw{overflow-x:auto;margin:14px 0}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{border-bottom:1px solid var(--line);padding:9px 10px;text-align:left;vertical-align:top}
+th{background:#f7f8f9;font-weight:600;white-space:nowrap}
+td code{white-space:normal;word-break:break-word}
+.code{margin:14px 0;border-radius:10px;overflow:hidden;background:var(--code-bg);border:1px solid #000}
+.clang{display:flex;justify-content:space-between;align-items:center;padding:6px 12px;background:#2a2d31;color:#9fa7b3;font:12px var(--mono);text-transform:uppercase;letter-spacing:.06em}
+.copy{font:12px var(--font);text-transform:none;letter-spacing:0;background:#3c3f42;color:#fff;border:0;border-radius:5px;padding:4px 10px;cursor:pointer}
+.copy:hover{background:var(--blue)}
+.copy.ok{background:var(--green)}
+.code pre{margin:0;padding:14px 16px;overflow:auto;max-height:560px}
+.code pre code{background:none;border:0;padding:0;color:var(--code-ink);font-size:13.5px;line-height:1.55;white-space:pre}
+.callout{border-left:4px solid var(--orange);background:#fff8ef;padding:10px 16px;border-radius:0 8px 8px 0;margin:16px 0}
+.callout p{margin:4px 0}
+details.corrige{margin:16px 0;border:1px solid #c6e3bf;background:#f3faf2;border-radius:8px;padding:8px 16px}
+details.corrige summary{cursor:pointer;font-weight:600;color:var(--green)}
+li.task{list-style:none;margin-left:-22px}
+li.task label{cursor:pointer;display:flex;gap:10px;align-items:flex-start}
+li.task input{margin-top:6px;width:17px;height:17px;accent-color:var(--green)}
+li.task input:checked + *, li.task label:has(input:checked){color:#6a6e73}
+/* ---------- screenshots ---------- */
+figure.shot{margin:22px 0;padding:0}
+figure.shot img{width:100%;border-radius:10px;border:1px solid var(--line);display:block}
+figcaption{font-size:13.5px;color:var(--muted);margin-top:8px}
+.tag{display:inline-block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;border-radius:4px;padding:2px 7px;margin-right:4px;background:#ececec;color:#4f5255}
+.tag.real{background:#e7f1fa;color:var(--blue)}
+.archi svg{width:100%;height:auto;background:#fafbfc;border:1px solid var(--line);border-radius:10px;font-family:var(--font)}
+.console{border:1px solid #c7c7c7;border-radius:10px;overflow:hidden;box-shadow:0 8px 24px #0000001a;font-family:var(--font);font-size:13px;background:#fff}
+.browser{display:flex;align-items:center;gap:6px;background:#e9eaec;padding:7px 10px;border-bottom:1px solid #d2d2d2}
+.browser>span{width:11px;height:11px;border-radius:50%;background:#ff5f57}
+.browser>span:nth-child(2){background:#febc2e}.browser>span:nth-child(3){background:#28c840}
+.url{margin-left:10px;flex:1;background:#fff;border-radius:5px;padding:2px 10px;color:#6a6e73;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mast{background:#151515;color:#fff;display:flex;justify-content:space-between;align-items:center;padding:8px 16px}
+.okd{font-size:18px;letter-spacing:.02em;color:#ee0000}
+.mast-r{display:flex;gap:18px;font-size:12.5px;color:#d2d2d2}
+.cbody{display:flex;min-height:320px}
+.cnav{width:150px;background:#212427;color:#d2d2d2;flex:0 0 150px}
+.persp{padding:10px 14px;border-bottom:1px solid #3c3f42;font-weight:600;color:#fff;font-size:12.5px}
+.cnav ul{list-style:none;margin:0;padding:6px 0}
+.cnav li{padding:6px 14px;font-size:12.5px}
+.cnav li.on{background:#4f5255;color:#fff;border-left:3px solid #73bcf7;padding-left:11px}
+.cmain{flex:1;padding:12px 16px 16px;min-width:0;background:#fff}
+.proj{font-size:12.5px;color:#151515;padding-bottom:8px;border-bottom:1px solid #eee;margin-bottom:8px}
+.ctitle{font-size:20px;font-weight:400;margin:4px 0 6px}
+.ctabs{display:flex;gap:18px;border-bottom:1px solid #d2d2d2;margin-bottom:10px}
+.ctabs span{padding:6px 2px;color:#6a6e73}
+.ctabs span.on{color:#151515;border-bottom:3px solid var(--blue)}
+.qbar{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.btn{border-radius:4px;padding:4px 10px;font-size:12px}
+.btn.ghost{border:1px solid #d2d2d2;color:#151515}
+.btn.primary{background:var(--blue);color:#fff}
+.chip{background:#f0f0f0;border-radius:12px;padding:3px 10px;font-size:12px}
+.qinput{border:1px solid #8a8d90;border-radius:3px;padding:7px 10px;margin-bottom:8px}
+.qinput code{background:none;border:0;padding:0;color:#151515}
+.chart{width:100%;height:auto;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:11.5px;color:#4f5255;margin:4px 0 6px 40px}
+.legend i{display:inline-block;width:10px;height:3px;margin-right:5px;vertical-align:middle}
+table.ctable{font-size:12px;margin-top:6px}
+table.ctable th{background:#fff;border-bottom:1px solid #d2d2d2;font-size:12px}
+table.ctable td{padding:6px 8px}
+.drow{font-weight:600;font-size:13px;margin:10px 0 6px;padding-bottom:4px;border-bottom:1px solid #eee}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stat{border:1px solid #e0e0e0;border-radius:4px;padding:8px 10px;text-align:center}
+.st{font-size:11.5px;color:#6a6e73}.sv{font-size:24px;font-weight:500}
+.panel{border:1px solid #e0e0e0;border-radius:4px;padding:6px 8px;min-width:0}
+.pt{font-size:12px;font-weight:600;margin-bottom:2px}
+.panel.dark{background:#181b1f;border-color:#2c3036;color:#d8d9da}
+.panel.dark .legend{color:#9fa7b3}
+.topo{width:100%;height:auto;background:#f5f5f5;border-radius:4px}
+.cnote{font-size:11.5px;color:#6a6e73;margin:6px 0 0}
+.badge{display:inline-block;background:#06c;color:#fff;border-radius:10px;padding:0 6px;font-size:10px;font-weight:700;margin-right:4px}
+.firing{color:#c9190b}.pending{color:#795600}
+.graf{background:#111217;color:#ccccdc;padding:10px 12px 14px}
+.gtop{display:flex;justify-content:space-between;font-size:12.5px;padding-bottom:10px;border-bottom:1px solid #2c3036;margin-bottom:10px}
+.gtop b{color:#fff}.gtr{color:#9fa7b3}
+.ggrid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:8px}
+.ggrid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.gstat{border-radius:4px;padding:8px 10px;font-size:12px}
+.gstat b{display:block;font-size:26px;color:#fff;font-weight:500}
+.gstat.green{background:#1a7f37}.gstat.orange{background:#c35a00}
+.term{background:#0f1115;border-radius:10px;overflow:hidden;border:1px solid #000;box-shadow:0 8px 24px #0000001a}
+.tbar{display:flex;align-items:center;gap:6px;background:#2a2d31;padding:7px 10px}
+.tbar span{width:11px;height:11px;border-radius:50%;background:#ff5f57}
+.tbar span:nth-child(2){background:#febc2e}.tbar span:nth-child(3){background:#28c840}
+.tbar em{margin-left:auto;margin-right:auto;font-style:normal;font-size:12px;color:#9fa7b3}
+.term pre{margin:0;padding:14px 16px;color:#d4d4d4;font:12.5px/1.55 var(--mono);overflow:auto}
+.ps{color:#4cb140}
+footer{color:var(--muted);font-size:13px;text-align:center;padding:20px}
+.top{position:fixed;right:22px;bottom:22px;background:#151515;color:#fff;border-radius:50%;width:42px;height:42px;display:grid;place-items:center;text-decoration:none;opacity:.85}
+/* ---------- responsive / print ---------- */
+@media (max-width:980px){
+  .side{transform:translateX(-100%);transition:transform .25s}
+  .side.open{transform:none}
+  main.page{margin-left:0;padding:0 16px 60px}
+  .hero{margin:0 -16px 20px;padding:64px 20px 30px}.hero h1{font-size:28px}
+  section.card{padding:6px 18px 22px}
+  .menu-btn{display:block;position:fixed;top:12px;left:12px;z-index:11;background:#151515;color:#fff;border:0;border-radius:8px;padding:8px 12px;font-size:15px}
+  .cnav{display:none}.grid4,.ggrid4{grid-template-columns:1fr 1fr}.grid2,.ggrid2{grid-template-columns:1fr}
+}
+@media print{
+  .side,.menu-btn,.top,.copy{display:none}
+  main.page{margin:0;max-width:none}
+  section.card{break-inside:auto;box-shadow:none}
+  .code pre{max-height:none;white-space:pre-wrap}
+  details.corrige{display:block}
+}
+</style>
+</head>
+<body>
+<button class="menu-btn" onclick="document.querySelector('.side').classList.toggle('open')">☰ Sommaire</button>
+<aside class="side">
+  <div class="brand"><div class="k">TP · OKD / OpenShift</div><div class="t">Dashboard de supervision <span>d'une application</span></div></div>
+  <nav><a href="#objectifs" data-id="objectifs"><span class="n">★</span>Objectifs et organisation</a><a href="#etape0" data-id="etape0"><span class="n">0</span>Préparation formateur</a><a href="#etape1" data-id="etape1"><span class="n">1</span>L'application instrumentée</a><a href="#etape2" data-id="etape2"><span class="n">2</span>Build et déploiement</a><a href="#etape3" data-id="etape3"><span class="n">3</span>ServiceMonitor</a><a href="#etape4" data-id="etape4"><span class="n">4</span>Générer du trafic</a><a href="#etape5" data-id="etape5"><span class="n">5</span>PromQL progressif</a><a href="#etape6" data-id="etape6"><span class="n">6</span>Dashboard console OKD</a><a href="#etape7" data-id="etape7"><span class="n">7</span>Grafana dans son projet</a><a href="#etape8" data-id="etape8"><span class="n">8</span>Bonus : alertes</a><a href="#depannage" data-id="depannage"><span class="n">•</span>Dépannage</a><a href="#livrables" data-id="livrables"><span class="n">•</span>Livrables et nettoyage</a></nav>
+  <div class="prog">Progression de lecture <span id="pct">0 %</span><div class="bar"><i id="bar"></i></div></div>
+</aside>
+<main class="page">
+  <header class="hero">
+    <span class="eyebrow">Travaux pratiques · Observabilité</span>
+    <h1>Créer un dashboard de supervision pour une application sur OKD</h1>
+    <p>De l'application qui expose ses métriques jusqu'au dashboard dans la console OKD et dans Grafana, avec alertes en bonus. Chaque candidat travaille dans son propre projet.</p>
+    <div class="chips"><span>⏱ environ 4 h</span><span>🎯 Niveau intermédiaire</span><span>☸ OKD 4.x</span><span>🐍 Flask + prometheus_client</span><span>📈 Prometheus · Thanos · Grafana</span></div>
+    <div class="sign">Rédigé par <b>Khlifi Houcem</b> / Lead DevSecOps &amp; Cloud</div>
+  </header>
+  <section class="card"><h2 id="objectifs">Objectifs et organisation</h2>
+<p>À la fin du TP, chaque candidat a dans <strong>son propre projet OKD</strong> une application « boutique » qui expose ses métriques. Ces métriques sont collectées par Prometheus et affichées dans un dashboard : d'abord dans la console OKD, puis dans un Grafana dédié.</p>
+<p>Compétences travaillées :</p>
+<ul>
+<li>instrumenter une application avec les 3 types de métriques Prometheus (Counter, Gauge, Histogram) ;</li>
+<li>déclarer la collecte avec un <code>ServiceMonitor</code> (monitoring des workloads utilisateurs) ;</li>
+<li>écrire des requêtes PromQL de plus en plus riches (débit, taux d'erreur, percentiles) ;</li>
+<li>construire un dashboard « as code » (ConfigMap console, puis ressource <code>GrafanaDashboard</code>) ;</li>
+<li>bonus : déclencher et observer des alertes avec une <code>PrometheusRule</code>.</li>
+</ul>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Étape</th>
+<th>Contenu</th>
+<th>Qui</th>
+<th>Durée indicative</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>Activer le monitoring utilisateur, donner les droits</td>
+<td>Formateur</td>
+<td>20 min (avant la séance)</td>
+</tr>
+<tr>
+<td>1</td>
+<td>Écrire l'application instrumentée</td>
+<td>Candidat</td>
+<td>30 min</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Construire et déployer sur OKD</td>
+<td>Candidat</td>
+<td>20 min</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Déclarer la collecte (ServiceMonitor)</td>
+<td>Candidat</td>
+<td>15 min</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Générer du trafic</td>
+<td>Candidat</td>
+<td>10 min</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Explorer les métriques en PromQL</td>
+<td>Candidat</td>
+<td>40 min</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Dashboard dans la console OKD</td>
+<td>Candidat</td>
+<td>45 min</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Dashboard Grafana dans son projet</td>
+<td>Candidat</td>
+<td>45 min</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Bonus : alertes</td>
+<td>Candidat</td>
+<td>30 min</td>
+</tr>
+</tbody>
+</table></div>
+<figure class="shot archi"><svg viewBox="0 0 760 400" role="img" aria-label="Architecture du TP">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8a8d90"/></marker></defs>
+<g fill="none" stroke="#8a8d90" stroke-width="1.3">
+<path d="M230 90H280" marker-end="url(#ar)"/><path d="M480 90H530" marker-end="url(#ar)"/>
+<path d="M230 220H280" marker-end="url(#ar)"/><path d="M480 220H530" marker-end="url(#ar)"/>
+<path d="M430 192V155H630V118" marker-end="url(#ar)"/>
+<path d="M340 248V298H130V322" marker-end="url(#ar)"/>
+<path d="M600 248V282H420V322" marker-end="url(#ar)"/><path d="M660 248V322" marker-end="url(#ar)"/></g>
+<text x="530" y="146" text-anchor="middle" font-size="12" fill="#6a6e73">collecte /metrics toutes les 15 s</text>
+<text x="255" y="210" text-anchor="middle" font-size="12" fill="#6a6e73">configure</text>
+<g><rect x="30" y="62" width="200" height="56" rx="8" fill="#fff" stroke="#b8bbbe" stroke-width="1.3"/><text x="130" y="86" text-anchor="middle" font-size="14" font-weight="600" fill="#151515">Générateur de trafic</text><text x="130" y="105" text-anchor="middle" font-size="12" fill="#6a6e73">Deployment · étape 4</text></g><g><rect x="280" y="62" width="200" height="56" rx="8" fill="#fff" stroke="#b8bbbe" stroke-width="1.3"/><text x="380" y="86" text-anchor="middle" font-size="14" font-weight="600" fill="#151515">Service boutique</text><text x="380" y="105" text-anchor="middle" font-size="12" fill="#6a6e73">port nommé web · étape 2</text></g><g><rect x="530" y="62" width="200" height="56" rx="8" fill="#fff" stroke="#b8bbbe" stroke-width="1.3"/><text x="630" y="86" text-anchor="middle" font-size="14" font-weight="600" fill="#151515">Pods boutique (x2)</text><text x="630" y="105" text-anchor="middle" font-size="12" fill="#6a6e73">Flask, /metrics · étape 1</text></g><g><rect x="30" y="192" width="200" height="56" rx="8" fill="#fff" stroke="#b8bbbe" stroke-width="1.3"/><text x="130" y="216" text-anchor="middle" font-size="14" font-weight="600" fill="#151515">ServiceMonitor</text><text x="130" y="235" text-anchor="middle" font-size="12" fill="#6a6e73">étape 3</text></g><g><rect x="280" y="192" width="200" height="56" rx="8" fill="#fff" stroke="#b8bbbe" stroke-width="1.3"/><text x="380" y="216" text-anchor="middle" font-size="14" font-weight="600" fill="#151515">Prometheus utilisateur</text><text x="380" y="235" text-anchor="middle" font-size="12" fill="#6a6e73">pile monitoring OKD</text></g><g><rect x="530" y="192" width="200" height="56" rx="8" fill="#fff" stroke="#b8bbbe" stroke-width="1.3"/><text x="630" y="216" text-anchor="middle" font-size="14" font-weight="600" fill="#151515">Thanos Querier</text><text x="630" y="235" text-anchor="middle" font-size="12" fill="#6a6e73">point d'entrée PromQL</text></g><g><rect x="30" y="322" width="200" height="56" rx="8" fill="#fff" stroke="#b8bbbe" stroke-width="1.3"/><text x="130" y="346" text-anchor="middle" font-size="14" font-weight="600" fill="#151515">Alertes</text><text x="130" y="365" text-anchor="middle" font-size="12" fill="#6a6e73">PrometheusRule · étape 8</text></g><g><rect x="280" y="322" width="200" height="56" rx="8" fill="#e7f1fa" stroke="#0066cc" stroke-width="2"/><text x="380" y="346" text-anchor="middle" font-size="14" font-weight="600" fill="#151515">Dashboard console OKD</text><text x="380" y="365" text-anchor="middle" font-size="12" fill="#6a6e73">ConfigMap · étape 6</text></g><g><rect x="530" y="322" width="200" height="56" rx="8" fill="#e7f1fa" stroke="#0066cc" stroke-width="2"/><text x="630" y="346" text-anchor="middle" font-size="14" font-weight="600" fill="#151515">Grafana du projet</text><text x="630" y="365" text-anchor="middle" font-size="12" fill="#6a6e73">port 9092 · étape 7</text></g></svg>
+<figcaption><span class="tag real">Schéma</span> Du pod au dashboard : la ligne du haut est ce que le candidat déploie ; les deux dashboards lisent au même endroit, Thanos Querier.</figcaption></figure>
+<p><strong>Prérequis candidat</strong> : client <code>oc</code> installé, un compte OKD et un projet à son nom (ex. <code>candidat01</code>), un éditeur de texte.</p>
+<p><strong>Convention</strong> : dans tout le TP, <code>NS</code> désigne le projet du candidat. Chaque candidat commence par :</p>
+<div class="code"><div class="clang">bash<button class="copy">Copier</button></div><pre><code class="language-bash">oc login https://api.&lt;votre-cluster&gt;:6443 -u candidat01
+oc project candidat01
+export NS=$(oc project -q)
+echo &quot;Je travaille dans le projet : $NS&quot;
+</code></pre></div>
+<div class="callout">
+<p><strong>Attention</strong> : dans la console web, vérifiez toujours en haut de page que <strong>Project</strong> affiche bien votre projet, et pas <code>openshift-machine-api</code> ou un autre projet système.</p>
+</div>
+<figure class="shot"><img src="data:image/jpeg;base64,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FObXdNQb3vIEg2LIs7SoI2DFsYbPP3T/AJzXP23gP7NamzGoJJbN5LsHtVMheMRj7+fukRD5ccZ64wKsQ+CLaLVReNcB1EzyiJoV2/Mbg4/D7Sf++fegDoVvrV7v7KtzC1xs8zyg4L7f72OuPekl1CzguRbS3cEc7KXEbSAMVHU4Jzjg8+1cxpnw/tdPvlme5NxGIwuGVlcMIVhJVlcAAqvTGRnr0puu+B5L5vNtb6QRwQsIbWQsw3eXIuNxbofM5JBPHBA4oA6SHVrO6lhW1njuVlLASQurqCoGQSD15p97qdhpoQ317b2gkyEM0qpux1xk81g6J4QfTr631C4u0kuUHzJFAIk/1SxgAAnkBeT346AAVpeIfC+i+K9PWy1zTob+3SRZVSQfdYHqCOR6H1BINAGnDNFcwJNBIksUgDI6MGVgehBHUU+mRRRwQpFFGscaAKqIMBQOgAHQU+gAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAqtcf60fSrNVrj/Wj6UAQ0UUUAFFFFABTZI0mieKRA8bgqysMgg9QadRQBXn0+zuW3TW0cjZU5I54zjn2yfzNJ/Z1l83+iw/MST8o5JBB/RmH4mrNFAAAFUKBgAYA9KKKKACiiigAooooAKKKKACiiigAooooAKfF/rV+tMp8X+tX60AWCZsnCR4/3z/hRun/AOecf/fZ/wAKkooAj3T/APPOP/vs/wCFG6f/AJ5x/wDfZ/wqSigCPdP/AM84/wDvs/4Ubp/+ecf/AH2f8KkooAj3T/8APOP/AL7P+FG6f/nnH/32f8KkooAj3T/884/++z/hRun/AOecf/fZ/wAKkooAj3T/APPOP/vs/wCFG6f/AJ5x/wDfZ/wqSigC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RRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABWX4i8QWXhjRJdU1ATfZoiobyoy5G4gDgdBk9TwO9alQXsP2iwnh8qOXzI2Ty5RlGyCMMO4PegDiD4k8T2eqTa/e6Ter4ddWhFiI4/tFuEUN9pf5ujHepXPAVD3Ndhour22vaLa6pZ+b9mu4xLH5sZjYqehKnkV503hDxvL8PrHQpv7ClhhjtoXsyZDhY3RixlPD52kFCgGDjPr6kBgYHAFAC1WuP9aPpVmq1x/rR9KAIaKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACnxf61frTKfF/rV+tAFyiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAqtcf60fSrNVrj/Wj6UAQ0UUUAFFFFABSPGsqGNiyq3BKsVIHsRyKWigDlIbvWNMs4wYp5f3Rkc3CvIScvuy5OECqqnH8Wamh1jXHSF1s/MRiCr/AGV183IQ7SpP7sfM/wA54O38+lIBBBAIPBBowAMCgDlotS121swjWrOYocnzYmzjaD5hfOCckjZ14qfSdbvr7UorYiGSJ/MkMyxlMRo7JypOQWOzH/AvSuhZVdSrKGUjBBGQabHDFEP3cSR8BflUDgdBx25oAfRRRQAUUUUAFFFFABRRRQAUUUUAFPi/1q/WmU+L/Wr9aALlFFFAGR4l1+Pw5o5vWjWaQuI44mlEe9jzjceBwGP4VSTxxpX2wQSybRJIohZAWDRskbK59ATIB/k43pbW3nuIZ5Y1eSAkxsf4SRgkfhxVCLw1o8DxPDYxxNCxZChK4zjI4PI+UcHjgUAZ/wDwnFgoLva30cHkwzJK8GA4kZgo5PH3CecfnXSKwZQw6EZrMn8OaTcoEktF2CBbbarsoMa5wpwRkDJ/M+taSIkUaxoqoigAKOAB6UAOrE1DX5NP1F4JLVY4FTcJpWZRIdpOFwpBPGMEg+g6Z26o3GjWF3cmee2WR2GDknB4IBIzgnBPOMigDNi8Y6cFIuGaOVRIzKqlwApfHOOpCEgf/Wqz/wAJNYBXZhOoiVmnJhb9wFzy/p9049cVP/YOmbifsiDcjRsASAytnIIzg/ePX1NLLommzTGWS0jZzu3dcNu65HQ/jQBDZeI7G/uoreEy+ZKGOGTbtxnIPvx2z+orVqjFo1jDLBIsGWt8+UWdm25zzyevJ596vUAFc2vjOzae4BVFht59jSeYG/d7X+fA6fNGwx9D3rpCMjFUW0TTXSFWsoWWCMxICvAUjGPpigDPfxbZeR5kMF3cMMbkSLlcvswc8ZzUn/CUWMZcT+ZH5ZYMwjYqCN3y5x94hTx+Hpm2NE0/7M0BtwyOgjO5mJKglgMk54JJ60kmh6fJBJF9ljAkySSueSGGeevDN+dAEf8AwkFoLRZylwN0zQbDEd4ZQWOR2ACk56VXufFVjbXCq24xmPduCncWOwqoHfIkz7Yq1p2h2un2aQHM5SV5t0nJ3MCCfyYimr4b0lITEtkgU+5yPu4wc5GNq4x0wKAJNP1uz1SeSK1Z32IrklCoIYAjGee4rQqrBptpbXTXMUIExQR7yxJC8cDJ46Dp1xVqgAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAqtcf60fSrNVrj/AFo+lAENFFFABRRRQAUjuscbO7BEUEszHAAHUk0tVtRtmvdKu7VGCtPC8QY9AWUjP60ASW9zBeRebbTxzx5xujYMM/UVIHVpGjDAuoDMo6gHOD+OD+VYM/h24F1FNaXsisSpleSRtwYFcOAoAY7V24Ixg/XNaLw3qUdyswuohIHjLN50jeZt3ZZgepO7oCAPWgDqKKU9aSgAooooAKKKKACiiigAooooAKKKKAClgkR7jarqzKeQDyKB1FY2if8AIal/4F/6FQB0RjkJJExHttFZer6Dcaq8TJrupWHlggi0ZED59cqa2ajkkYOEjUFiMkk4AFVGTg7omUVJWZzP/CGXf/Q4eIP+/wBH/wDEUf8ACGXf/Q4eIP8Av9H/APEV0v8ApHpH+Zo/0j0j/M1t9Zqd/wAF/kZewh/TZzX/AAhl3/0OHiD/AL/R/wDxFH/CGXf/AEN/iD/v9H/8RXS/6R6R/maP9I9I/wAzR9Zqd/wX+Qewh/TZBZWU1pZRW7X89yY12mWbaXf3JAHNT+VJ/wA92/75FH+kekf5mj/SPSP8zWDd3dmyVtA8qT/nu3/fIo8qT/nu3/fIo/0j0j/M0f6R6R/maQw8qT/nu3/fIo8qT/nu3/fIo/0j0j/M00zsgYOg3gAjaeDk4H60AO8qT/nu3/fIo8qT/nu3/fIozcekf5mj/SPSP8zQAeVJ/wA92/75FHlSf892/wC+RR/pHpH+Zo/0j0j/ADNAB5Un/Pdv++RR5Un/AD3b/vkUf6R6R/maP9I9I/zNAB5Un/Pdv++RR5Un/Pdv++RR/pHpH+Zo/wBI9I/zNAB5Un/Pdv8AvkUeVJ/z3b/vkUf6R6R/maP9I9I/zNAB5Un/AD3b/vkUeVJ/z3b/AL5FH+kekf5mj/SPSP8AM0AHlSf892/75FHlSf8APdv++RR/pHpH+ZpUkfzDHIoDYyCDkEUAJ5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR5Un/AD3b/vkVLRQBF5Un/Pdv++RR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6CpqYdwTd0XCupu1jbooormNwooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACq1x/rR9Ks1WuP9aPpQBDRRRQAUUUUAFFFNkkSGJ5JHVI0BZmY4AA6k0AOoqG1u4L2IyW0olRTtJAIwfQg8ip8H0P5UAJRSBlMhQEFwASvcA9Dj8DS0AFFFFABRRRQAUUUUAFFFFABRRRQAo6isbRP+Q1L/wL/wBCrZHUVjaJ/wAhqX/gX/oVAHT0UUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFVrj/Wj6VZqtcf60fSgCGiiigAooooAKiu4BdWc0BCESoUxIu5eR3GRke2alooA5w+GbqWa2km1FmEMhYRBpCsY+X7jMxbPynqcfMR06ofCZe2MTXMSOInRZY42DMzFf3jZY5YhSDjsxrpKKAOZfwiTCypLArvCkZYqxKlXZhg55X58bTx8o/DpI1KRIjNuKqATjGcDrjtTqKACiiigAooooAKKKKACiiigAooooAUdRWNon/Ial/wCBf+hVsjqKxtE/5DUv/Av/AEKgDp6KKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKjubiK0tZbmdwkMKGR2P8KgZJ/KooNQtLpkWCdJDJEJ12nIZD0YH0oAs0UZqK3uobpHaF96o7Rk4xhlJBH5g0AS0Uzz4vP8nzF83bv2Z5x0zj0qK6vYLPyfOZgZ5BFGFUsWY5OMD2BOewFAFiiiigAoqK3uobrzPJfd5TmNuCMMOoqWgAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACq1x/rR9Ks1WuP9aPpQBDRRRQAUUUUAFRXVzHZ2c1zMSI4UMjYGTgDNS02SNJonjkQPG6lWVhkEHgg0AUDq4tYt+pW7WO77g3iUkYyxOwcbR1zwPWobnxJZxgLb77mQzLFtCMByxUtnacgFWGRnkVK3h+weIRuLhwOAWuZCQuMFc5+6RwR3qUaPYqyMIMFDlcMePmLfzY0AUrnxVYW9kZkElxIFVvKiUnOSmQGI2kjeCR1p8fibT3nulLMsEDpGJ8bkkLAnIx0AIIye4NNi8NWsWorcB2EEajy7cFgqsCh3Z3cnMa9hnvmppfDekzBFazVUQABY2KAAZ4wO3JoAUeIdLJAFydzOEVfLfLHkcDHI+VuRxwa0qx4vDGnrZmCYSz7vvs0jDcNxO3GeFyx4FbFABRRRQAUUUUAFFFFABRRRQAo6isbRP8AkNS/8C/9CrZHUVjaJ/yGpf8AgX/oVAHT0UUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQBV1O1a+0i8tEcI88LxKx6AspGf1rnrnwjN9pna2mga1YRslpKp8vIcs6HH8DE5A7H1HFdXRQBy2o+GL668MWulx3UBeIOGZ0yFJB27SQSAucDvgDkUw+Erk6pb3L3SyIkrSEBipjJlMm5Tg8nOD0zjqRxXWUUAcifBYjt7ZIorRmSx+yyt8yMz5VtwYAnkg5z69+RV5vDjz6XplvcPAZrJ2fzEiA25R1G3jAILKc4HK5wK6CigDj4vCeoW9r+4ms4ZRlfKQOIiDEyFz33kkE/7o5zzTm8GziGTy7iJZpFkWRsN+9U+XhGwclfkIPsxxXXUUAZfh/S30mwkhkWBDJO8oSAEIgY5wM1qUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAVWuP9aPpVmq1x/rR9KAIaKKKACiiigBGJA4GT6ZxTd0n/PL/AMfFPooAZuk/55f+PijdJ/zy/wDHxTgytnawbBwcHPPpS0AM3Sf88v8Ax8UbpP8Anl/4+KfnmgEEZBBHsaAGbpP+eX/j4o3Sf88v/HxT6KAGbpP+eX/j4o3Sf88v/HxT6KAGbpP+eX/j4o3Sf88v/HxT6KAGbpP+eX/j4o3Sf88v/HxT6KAGbpP+eX/j4o3Sf88v/HxT6KAFHUVjaJ/yGpf+Bf8AoVbI6isbRP8AkNS/8C/9CoA6eiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAqtcf60fSrNVrj/AFo+lAENFFFABRRRQAVBfQSXWnXNvFKYZJYmRZB/CSCAanooA5/+zL/ylFjaQaOyqwIglBEjBCELYXlQ3rz6+lENjrocSG6kUIVMcUlxv43jcHYD5vl3c9sjuK6CigDnJ7LXZrma7h22jzFR5cdwPlKoArlsYZQd2V7jH0qBNK1+3gljt5mjAkLKguBtYl3bI6FFwVyAc59cc9VRQADpz1ooooAKKKKACiiigAooooAKKKKAFHUVjaJ/yGpf+Bf+hVsjqKxtE/5DUv8AwL/0KgDp6KKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACq1x/rR9Ks1WuP9aPpQBDRRRQAUUUUAFFFMmjMsDxrK8TMpAdMbl9xnigCJb+1aZ4vPRZFk8naxCln2hsDPXhh0pltqljd2sVxFdQmObAXLgHJGduM9eenWs9/DMMs3nTXc0krvumbao8z5lYAcfJjYvTn+dMi8KQRGFhdy+ZCUCyCNFbag4XgDr3Pf8BQBvUUvekoAKKKKACiiigAooooAKKKKACiiigBR1FY2if8AIal/4F/6FWyOorG0T/kNS/8AAv8A0KgDp6KKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACq1x/rR9Ks1WuP9aPpQBDRRRQAUUUUAFFFV9QuTZaZdXSqHaCF5ApOAcKTj9KALFFYcniIWDyxalEglj2HNu24FWBOcMQQRjkc8EHvQfFth5bukN1IqFuViGGVQxLDJ6AI3HXpxyKANyisj/hJLQMwaG5XyyBLlB+5y21d3Pc9MZ98VXl8SO8SzW1o6Qqu6Z7hGPljarLkJuIBVs7ugxg0Ab9FYo8T2006x2ttc3GZxDuVQFIywLAk84KEY6960NO1CLU7QXEKui7ipVwAwI9QCcHnoeaALVFFFABRRRQAUUUUAFFFFACjqKxtE/5DUv8AwL/0KtkdRWNon/Ial/4F/wChUAdPRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAVWuP9aPpVmq1x/rR9KAIaKKKACiiigApskaTRPFIivG4KsrDIYHgg06igCl/Y2meQIfsFv5asWC+WMZIwT+QH5CpBptiC5FpD+8LM3yDkkEE/iCR+JqzRQBWfTbGSZZXs4GkQkqxQZBPU0yTSNOmKmSxt3KY25jHGAAP0AGPYVcooAqnTLFi5NpCfMcSN8vVgchvryfzqW3tYLSLy7eFIUJ3bUGOfWpaKACiiigAooooAKKKKACiiigBR1FY2if8hqX/gX/AKFWyOorG0T/AJDUv/Av/QqAOnooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKrXH+tH0qzVa4/wBaPpQBDRRRQAUUUUAFVdVaddHvWtt/2gQOY9n3t204x75q1RQBy0F7r1leLbNbNLG02N0rPKAMJwJMA85ZskYBUio4dX1i/SzuEgd4m2sTDG8Stu25U5PO3+90OfY11tIqhFCqAqgYAAwAKAOcOt6tstMWrPJM4EqraSKIslQVyTyV3E56HbVWLU9Zs7QiGCe8bcqtPOspXO1uNhUMpJABxlRuGPSuupaAOet9S1ZNSjt54/Nje6kjYrbsCiZ+Xn7pXHO79K6CiigAooooAKKKKACiiigAooooAUdRWNon/Ial/wCBf+hVsjqKxtE/5DUv/Av/AEKgDp6KKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKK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x1PrUA8H6b5ZXfcF924OWUkHkdNuOhI6d63qKAMz+wbQPbshljFvKZlCEDkkEjOMgcDgEccGtOiigAooooAUdRWNon/Ial/4F/6FWyOorG0T/kNS/wDAv/QqAOnooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKrXH+tH0qzVa4/1o+lAENFFFABRRRQAVW1O5ey0m8uowpeCF5FDdCQpIz+VWaRlV1KsAykYIIyCKAOfj8RT2rCPUbR/mIZZAnlEoSq7thYkkM2MDkjn0zGniO5vdQjhtzbWkMqq6yXBD/KUdsnawxnaODyOa6J4IpHjZ4o3aI7kLKCUPqPQ/Som06xYENZWxDNvIMKnLevTryeaAMOHxfH9nWW4tnUMu4lSAqny1baCfvE546ZGKsyeJ4YgFe1kE5fy/K8xMg4jIyc4x+9Xn2Naz2tvJIJHt4XcZwzRgnkYPOPTio7nTbK7B8+1icttySgyQpBAJ7jIHHSgDFPixVd3e2aO3iwWYMrsTiXcMA44MRw3IP8pv+EnjLtH9jkV0O2Q+YjLGxbavIPzDJHTpn2rYFpbKysLeEFV2KRGOF9Bx05PHvQlrbxRhI7eFEUYCrGABznpj15oA5zT/ABZJ5BbUYlVjAtwuwBMjymkIwWYfwkA5z6gdanHioPqHlpbFonXbEDIis7+YVOcn5R8rdeTx9K2Rp9ksJiFlbCMtu2CFdufXGMZptzplndRTI8CJ52PMeNQrNg5GTjnp3oAxT4wjlt5JLWwmkKIjZkYKoLbMgntgSDnocGtfT9TTUJrqIRNC9s+xlcgkjnBwOxwcVJFptlDCsSWkOwRCHlASUAwFJPJH1qaKCGDd5MMcW87m2IFyfU460APooooAKKKKAFHUVjaJ/wAhqX/gX/oVbI6isbRP+Q1L/wAC/wDQqAOnooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKrXH+tH0qzVa4/1o+lAENFFFABRRRQAUUUUAFFFGaACijI9aKACiiigAooooAKKKKACiiigAooooAUdRWNon/Ial/4F/wChVsjqKxtE/wCQ1L/wL/0KgDp6KKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACq1x/rR9Ks1WuP8AWj6UAQ0UUUAFFFFAFHWrJtR0a4s1G7ztoI3beN6k89uAax10/wARRXxK3Y8prjLSIV3SKFjVXYHHZXBA78j26aigDl4tP8SQRW0MF0VjQYkM0odj85BIOOmxt490A7082Gv3CPFPcOImVg481DvbY4+XA4Qkp8p5GD+PS0UAcxFp3iAQxq9z5Uqw7HkidBuZVk27eMhMmPg9OevJNnSp9SbxBPDdvM6pE5fp5QYsuwKMDB27s8nPJrepcn1oASiiigAooooAKKKKACiiigDLstMuLbxBqV+1wBb3ewJboSVyowZGz0Y9MLgYA6mtSiigBR1FY2if8hqX/gX/AKFWyOorG0T/AJDUv/Av/QqAOnooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKrXH+tH0qzVa4/wBaPpQBDRRRQAUUUUAFKRg4PFUtXhkuNJnii87ewGPJxvPIJAyRn3GRkZFYUMeu24BjiuIojHtEcaqwUeacsFdmIcoRhSSOvoBQB1NFczLL4nWxaQRs1wSoWNEjwAIwST1zluDzgduOartqevz3l3b2zb5ISPMCRo3lje4+T+9wF4bnqfoAddRTIPN+zReft83YN+0YG7HOB9afQAUUUUAFFFFABRRRQAUUUUAFFZdlZ38XiDUrmWfFhNsEMBcudwHzOM/cB4GwZHGe9alACjqKxtE/5DUv/Av/AEKtkdRWNon/ACGpf+Bf+hUAdPRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAVWuP9aPpVmq1x/rR9KAIaKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKAFHUVjaJ/yGpf+Bf+hVsjqKxtE/5DUv8AwL/0KgDp6KKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACq1x/rR9Ks1WuP9aPpQBDRRRQAUUUUAZ+vfaf7Cuvsnmefhdvlbt33lzjbz0z05rHt77Wbe2eFrW4m3u3ku0chO3eQeT8ygLjG7n68V1FFAHJi615Vgi8mdMTCT5oXfeNzZDMD8qgBeDyQa39IuLm60yOW8iaOckhgU2ZweoB5wffB9hV2igAooooAKKKKACiiigAooooAKKKKAMyyTUx4g1J52P9msE+zrIQzb8fMVx0Tpwec5PArToooAUdRWNon/ACGpf+Bf+hVsjqKxtE/5DUv/AAL/ANCoA6eiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAqtcf60fSrNVrj/Wj6UAQ0UUUAFFFFABRVPVpbiDSp5LUMZlAwVTeVGRuYL3IXJA74rn59ZvrScPa3El7ZqzbJJ4mzKdmdgKqM84AOOrEc4oA6yiuYk8Tagjsi6chYTmMklgijHClv7x6e3oeM2H1zU4kRv7L81p/NMSx7sgRschiehKgEepOKAN+is/Rb+fUtOFxPEkTFiBsJII4555HcY9q0KACiiigAooooAKKKKACiiigAorLtZ9bfWZobmztY7CPcVuEkJaUH7gC/wAJHO4ng8Y9tSgBR1FY2if8hqX/AIF/6FWyOorG0T/kNS/8C/8AQqAOnooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKrXH+tH0qzVa4/1o+lAENFFFABRRRQAyYyrA5gRXlA+VXbaCfc1neZ4iJz5emrnsZJCfzxWsi73C9M1P8AZl9TWU6bm/ia9DCpSdR35mvT/hjC83xD08nTgfXzZCPpjFJu8Q/3NM/77k/wre+zL6mj7Mvqaz9g/wCd/f8A8Ay+qv8A5+S+9f5GEbrXU+/p1rOfWO6K/wDoQq9aSzzQB7i2+zSZPybw/HrkVf8Asy+po+zL6mrhTlF3c2/W3+V/xNadKUHdzbXZ2/RJ/iVqKs/Zl9TR9mX1NbG5Woqz9mX1NH2ZfU0AVqKs/Zl9TR9mX1NAFairP2ZfU0fZl9TQBWoqz9mX1NBtlwcMc0AVx1FY2if8hqX/AIF/6FWyOorG0T/kNS/8C/8AQqAOnooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKrXH+tH0qzVa4/1o+lAENFFFABRRRQBJB/rhTtRvY9N024vZsmO3jaRgOpwM4HuelMhYLKCeBU013bW5QTTxx+Ydq7mA3Hrik2krsTairs4WHxtqllAg1K1Y3UIcTxGPyRlnh8tyedqASMpPOShNX5vGN+9vDPHp9vawtOsDme5+YFrcy/LhSuc7QOTn2zXXBopAQGRgRg8g5FKQhGCFI9KY9zkU8bTpbxtJYIFl+SOWS42rkOqM0ny4QZcdM+nFdFoupDWNEs9QEYi+0xLJsDbtuR0z3+tT3dtBe2r28+TG/UK5Q9c9QQRS20NvZ2sVtbqkUMShEReigdBQBNRSbl9R+dG5f7w/OgBaKTcv8AeH50bl/vD86AFopNy/3h+dG5f7w/OgBaKTcv94fnRuX+8PzoAWg9KTcv94fnSM6hSSwoApjqKxtE/wCQ1L/wL/0KtkdRWNon/Ial/wCBf+hUAdPRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAVWuP9aPpVmq1x/rR9KAIaKKKACiiigAqOe2gu4vKuIY5kJ+66hhUlVdUhkudHvIIhmSWB0UbtuSVIHPb60mk1ZicVJWauis3hrRmOTp0I/3cr/I00eG9OX/VLcRf9c7iQf1rIfStftZvPhuDM6Qi2VlcFvKV1IOG48wjJJPpU/2PXmadXnmbzU3Nny9jHyANoXnaPMByP161z/VKH8i+5HL9Rw3/AD7j9yND+wIwfk1DU0+l0x/nR/YbjprGqAf9dgf/AGWqMi+IViPl+eZVlHyqYREyc4Cn7y8YySDz2xXSHrR9VpdF+YvqVDpH80VLGwSwidVlmmaRt7yTNuZj0/pVqiit4xUFyx2OmEI04qMVZIKKKKosKKKKACiiigAooooAUdRWNon/ACGpf+Bf+hVsjqKxtE/5DUv/AAL/ANCoA6eiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAqtcf60fSrNVrj/Wj6UAQ0UUUAFFFFABVO8vLq3lVYNNmulIyXR0UA+nJq5TJ5o7a3knmYJFEpd2PYAZJqJxclZO33frcipFyVoyt6W/VMzv7T1D/AKAV1/39j/xo/tPUP+gFdf8Af2P/ABq3a6haXisYZgSrBWVwUYEjIBVgDyOR61IbqAXSW3mr5sgYqueuCAfx+YcVj7Gf/Px/dH/I5/YVP+fr+6P/AMiU4dQvZJ0R9HuIlY4LtJGQo9eDWjUUF1Bc2yXEMqtE4BVs4zn/AD0qTemSN6/KcHkcH3rWEXFayv62/RI2pwlBWlJy9bfokLRUSXUEk0kSSqXiYKwz0JGQPfipa0NQooooAKKKKACiiigAooooAUdRWNon/Ial/wCBf+hVsjqKxtE/5DUv/Av/AEKgDp6KKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACq1x/rR9Ks1WuP9aPpQBDRRRQAUUUUAFQX1sL3T7m1LlBPE0e4DO3cCM4/Gp6KAMC+8My6gC0+pHzn2hmWABQqg7QozkEEk5yevsKbH4ThV3ZrgNyzRgRDERLI2QSSc/J1z34xWjNplxLM7rq97EGOQi7ML7Diozpd+P9Xrt0P9+KNv6VzurNP+G/vX+ZyutUT/ht/OP+Zm/8Ian2fy/tUecbQPsw2EbWG5lzy/zn5vYcVMvhSM6i1zNdvMpYEK0YzxuwSc8kbuDjtnrVz7Jrcf3dUtpfaW1x/wCgmrdl9u2ML77MXz8pg3YI9waqFVydnFr1t+jZVOs5S5ZQa9bfo2Ytp4RW1uIJluow0UiNlLcLkKFGPvEZO0ZJB9sV0dFFbHQFFFFABRRRQAUUUUAFFFFACjqKxtE/5DUv/Av/AEKtkdRWNon/ACGpf+Bf+hUAdPRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAVWuP9aPpVmq1x/rR9KAIaKKKACiiigApH8zYfKVWk/hDHAJ9zg4/KlpHXfGy7mXcCMqcEe4PrQDMSDxPAtpDNqCC1Mys6CNjKNq7s5OBz8rcYqaTxLp0RIlM8eMj5oWGWBUFAf72WUY9/Y1Qk8IhWQw3ayrGmxUuot4x83GVIP8bdf7xqJtC1BtVku7q0sbtJFKlIpWiAJ25bBH3vkU5BzXN7dr44Nfj+Vzk+stfHTkvlf/0lt/gaKeKNPdiQtx5WYwknlHa5cEgD6bTnNbNUJdE06ZWWS23qyqjAyPhlXOAeeep61frpOsKKKKACiiigAooooAKKKKACiiigBR1FY2if8hqX/gX/AKFWyOorG0T/AJDUv/Av/QqAOnooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKrXH+tH0qzVa4/wBaPpQBDRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAo6isbRP+Q1L/wL/wBCrZHUVjaJ/wAhqX/gX/oVAHT0UUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFVrj/Wj6VZqtcf60fSgCGiiigD//2Q==" alt="Console OKD, menu Observe"><figcaption><span class="tag real">Capture réelle</span> Menu <b>Observe</b> de la console OKD : Alerting, Metrics, Dashboards, Targets. Attention au projet sélectionné en haut de page.</figcaption></figure>
+</section><section class="card"><h2 id="etape0">Étape 0 – Préparation formateur</h2>
+<p class="who formateur">Formateur · cluster-admin · une seule fois avant la séance</p>
+
+<p>Sans cette étape, Prometheus ne collecte pas les métriques des projets candidats.</p>
+<h3>0.1 Activer le monitoring des workloads utilisateurs</h3>
+<p>Vérifiez d'abord si la ConfigMap existe déjà. Si oui, ajoutez seulement la ligne <code>enableUserWorkload: true</code> avec <code>oc edit</code>, sans écraser le reste :</p>
+<div class="code"><div class="clang">bash<button class="copy">Copier</button></div><pre><code class="language-bash">oc -n openshift-monitoring get configmap cluster-monitoring-config -o yaml
+</code></pre></div>
+<p>Si elle n'existe pas :</p>
+<div class="code"><div class="clang">bash<button class="copy">Copier</button></div><pre><code class="language-bash">cat &lt;&lt;'EOF' | oc apply -f -
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cluster-monitoring-config
+  namespace: openshift-monitoring
+data:
+  config.yaml: |
+    enableUserWorkload: true
+EOF
+</code></pre></div>
+<p>Après 1 à 3 minutes, la pile utilisateur démarre :</p>
+<div class="code"><div class="clang">bash<button class="copy">Copier</button></div><pre><code class="language-bash">oc -n openshift-user-workload-monitoring get pods
+# Attendu : prometheus-operator-*, prometheus-user-workload-0/1, thanos-ruler-user-workload-0/1 en Running
+</code></pre></div>
+<figure class="shot"><div class="term"><div class="tbar"><span></span><span></span><span></span><em>Terminal</em></div><pre><b class="ps">$</b> oc -n openshift-user-workload-monitoring get pods
+NAME                                   READY   STATUS    RESTARTS   AGE
+prometheus-operator-6c9d8f7b4-2lqzv    2/2     Running   0          2m
+prometheus-user-workload-0             6/6     Running   0          2m
+prometheus-user-workload-1             6/6     Running   0          2m
+thanos-ruler-user-workload-0           4/4     Running   0          2m
+thanos-ruler-user-workload-1           4/4     Running   0          2m</pre></div><figcaption><span class="tag">Exemple de sortie</span> la pile de monitoring utilisateur est démarrée.</figcaption></figure>
+<p>Optionnel – limiter la rétention pour le lab :</p>
+<div class="code"><div class="clang">bash<button class="copy">Copier</button></div><pre><code class="language-bash">cat &lt;&lt;'EOF' | oc apply -f -
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: user-workload-monitoring-config
+  namespace: openshift-user-workload-monitoring
+data:
+  config.yaml: |
+    prometheus:
+      retention: 48h
+EOF
+</code></pre></div>
+<h3>0.2 Donner aux candidats le droit de déclarer leur supervision</h3>
+<p>Le rôle <code>monitoring-edit</code> permet de créer <code>ServiceMonitor</code>, <code>PodMonitor</code> et <code>PrometheusRule</code> dans son projet. Exemple pour 20 candidats <code>candidat01</code> à <code>candidat20</code>, chacun dans le projet du même nom :</p>
+<div class="code"><div class="clang">bash<button class="copy">Copier</button></div><pre><code class="language-bash">for i in $(seq -w 1 20); do
+  oc adm policy add-role-to-user monitoring-edit candidat$i -n candidat$i
+done
+</code></pre></div>
+<h3>0.3 Autoriser les dashboards de la console (étape 6)</h3>
+<p>Les dashboards de la console OKD sont des ConfigMaps du namespace <code>openshift-config-managed</code>. On autorise chaque candidat à <strong>créer</strong> des ConfigMaps dans ce namespace, et à <strong>modifier ou supprimer uniquement la sienne</strong> (<code>dashboard-candidatXX</code>) :</p>
+<div class="code"><div class="clang">bash<button class="copy">Copier</button></div><pre><code class="language-bash"># Groupe des candidats
+oc adm groups new candidats $(for i in $(seq -w 1 20); do echo -n &quot;candidat$i &quot;; done)
+
+# Création autorisée pour le groupe (création seulement : impossible d'écraser une ConfigMap existante)
+oc -n openshift-config-managed create role dashboard-create \
+  --verb=create --resource=configmaps
+oc -n openshift-config-managed create rolebinding dashboard-create \
+  --role=dashboard-create --group=candidats
+
+# Lecture/modification/suppression limitées à sa propre ConfigMap pour chaque candidat
+for i in $(seq -w 1 20); do
+  oc -n openshift-config-managed create role dashboard-candidat$i \
+    --verb=get,update,patch,delete --resource=configmaps \
+    --resource-name=dashboard-candidat$i
+  oc -n openshift-config-managed create rolebinding dashboard-candidat$i \
+    --role=dashboard-candidat$i --user=candidat$i
+done
+</code></pre></div>
+<div class="callout">
+<p><strong>Alternative plus stricte</strong> : ne rien ouvrir dans <code>openshift-config-managed</code>. Les candidats vous envoient leur fichier <code>dashboard-$NS.yaml</code> et vous l'appliquez vous-même.</p>
+</div>
+<h3>0.4 Installer le Grafana Operator (étape 7)</h3>
+<p>Dans la console : <strong>Administrator → Operators → OperatorHub</strong>, chercher <strong>Grafana Operator</strong> (catalogue community), installer en mode <strong>All namespaces on the cluster</strong>. Vérification :</p>
+<div class="code"><div class="clang">bash<button class="copy">Copier</button></div><pre><code class="language-bash">oc get crd | grep grafana.integreatly.org
+# Attendu : grafanas, grafanadatasources, grafanadashboards, grafanafolders...
+</code></pre></div>
+<h3>0.5 Vérification avant la séance</h3>
+<ul>
+<li class="task"><label><input type="checkbox"> Pods <code>openshift-user-workload-monitoring</code> en Running</label></li>
+<li class="task"><label><input type="checkbox"> Chaque candidat a le rôle <code>monitoring-edit</code> dans son projet</label></li>
+<li class="task"><label><input type="checkbox"> Les projets candidats n'ont <strong>pas</strong> le label <code>openshift.io/user-monitoring=false</code></label></li>
+<li class="task"><label><input type="checkbox"> Les builds ont accès à Internet (pip) ou à un miroir PyPI interne</label></li>
+<li class="task"><label><input type="checkbox"> Les CRD Grafana sont présentes</label></li>
+</ul>
+</section><section class="card"><h2 id="etape1">Étape 1 – L'application instrumentée</h2>
+<p class="who">Candidat · 30 min</p>
+
+<p>L'application est une petite API Flask « boutique » qui expose ses métriques sur <code>/metrics</code>, au format lu par Prometheus.</p>
+<h3>1.1 Les trois types de métriques utilisés</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Comportement</th>
+<th>Métrique du TP</th>
+<th>Question à laquelle elle répond</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Counter</td>
+<td>Ne fait que monter (remis à 0 au redémarrage)</td>
+<td><code>boutique_http_requests_total</code>, <code>boutique_commandes_total</code></td>
+<td>Combien de requêtes, de commandes ?</td>
+</tr>
+<tr>
+<td>Gauge</td>
+<td>Monte et descend</td>
+<td><code>boutique_paniers_actifs</code></td>
+<td>Combien de paniers ouverts maintenant ?</td>
+</tr>
+<tr>
+<td>Histogram</td>
+<td>Range chaque mesure dans des tranches (<code>le</code>)</td>
+<td><code>boutique_http_request_duration_seconds</code></td>
+<td>En combien de temps répond-on ?</td>
+</tr>
+</tbody>
+</table></div>
+<p>Les <strong>labels</strong> (<code>route</code>, <code>code</code>, <code>produit</code>) permettent ensuite de découper les courbes dans le dashboard.</p>
+<h3>1.2 Créer les fichiers</h3>
+<div class="code"><div class="clang">bash<button class="copy">Copier</button></div><pre><code class="language-bash">mkdir -p ~/tp-dashboard/boutique &amp;&amp; cd ~/tp-dashboard/boutique
+</code></pre></div>
+<p>Fichier <code>app.py</code> :</p>
+<div class="code"><div class="clang">python<button class="copy">Copier</button></div><pre><code class="language-python">import random
+import time
+
+from flask import Flask, jsonify
+from prometheus_client import Counter, Gauge, Histogram, make_wsgi_app
+from werkzeug.middleware.dispatcher import DispatcherMiddleware
+
+app = Flask(__name__)
+
+# --- Métriques techniques ---
+REQUETES = Counter(
+    &quot;boutique_http_requests_total&quot;,
+    &quot;Nombre de requêtes HTTP reçues&quot;,
+    [&quot;route&quot;, &quot;code&quot;],
+)
+LATENCE = Histogram(
+    &quot;boutique_http_request_duration_seconds&quot;,
+    &quot;Durée de traitement des requêtes HTTP&quot;,
+    [&quot;route&quot;],
+    buckets=(0.05, 0.1, 0.25, 0.5, 1, 2, 5),
+)
+
+# --- Métriques métier ---
+COMMANDES = Counter(&quot;boutique_commandes_total&quot;, &quot;Commandes validées&quot;, [&quot;produit&quot;])
+PANIERS = Gauge(&quot;boutique_paniers_actifs&quot;, &quot;Nombre de paniers ouverts (simulé)&quot;)
+
+PRODUITS = [&quot;clavier&quot;, &quot;souris&quot;, &quot;ecran&quot;, &quot;casque&quot;]
+
+
+def mesurer(route, code, debut):
+    REQUETES.labels(route=route, code=str(code)).inc()
+    LATENCE.labels(route=route).observe(time.time() - debut)
+
+
+@app.route(&quot;/&quot;)
+def accueil():
+    debut = time.time()
+    mesurer(&quot;/&quot;, 200, debut)
+    return jsonify(message=&quot;Bienvenue dans la boutique&quot;, produits=PRODUITS)
+
+
+@app.route(&quot;/commande&quot;)
+def commande():
+    debut = time.time()
+    time.sleep(random.uniform(0.05, 0.4))
+    produit = random.choice(PRODUITS)
+    COMMANDES.labels(produit=produit).inc()
+    PANIERS.set(random.randint(0, 30))
+    mesurer(&quot;/commande&quot;, 200, debut)
+    return jsonify(statut=&quot;ok&quot;, produit=produit)
+
+
+@app.route(&quot;/lent&quot;)
+def lent():
+    debut = time.time()
+    time.sleep(random.uniform(1, 3))
+    mesurer(&quot;/lent&quot;, 200, debut)
+    return jsonify(statut=&quot;ok&quot;, detail=&quot;réponse lente&quot;)
+
+
+@app.route(&quot;/erreur&quot;)
+def erreur():
+    debut = time.time()
+    mesurer(&quot;/erreur&quot;, 500, debut)
+    return jsonify(statut=&quot;erreur&quot;), 500
+
+
+@app.route(&quot;/sante&quot;)
+def sante():
+    return jsonify(statut=&quot;ok&quot;)
+
+
+# /metrics est servi par prometheus_client
+app.wsgi_app = DispatcherMiddleware(app.wsgi_app, {&quot;/metrics&quot;: make_wsgi_app()})
+
+if __name__ == &quot;__main__&quot;:
+    app.run(host=&quot;0.0.0.0&quot;, port=8080)
+</code></pre></div>
+<p>Fichier <code>requirements.txt</code> :</p>
+<div class="code"><div class="clang">text<button class="copy">Copier</button></div><pre><code class="language-text">flask==3.0.3
+prometheus-client==0.20.0
+</code></pre></div>
+<p>Fichier <code>Dockerfile</code> (image UBI, compatible avec la SCC <code>restricted</code> d'OKD : utilisateur non root) :</p>
+<div class="code"><div class="clang">dockerfile<button class="copy">Copier</button></div><pre><code class="language-dockerfile">FROM registry.access.redhat.com/ubi9/python-311:latest
+WORKDIR /opt/app-root/src
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY app.py .
+EXPOSE 8080
+CMD [&quot;python&quot;, &quot;app.py&quot;]
+</code></pre></div>
+<h3>1.3 Test local (facultatif, si Podman ou Docker est disponible)</h3>
+<div class="code"><div class="clang">bash<button class="copy">Copier</button></div><pre><code class="language-bash">podman build -t boutique:local .
+podman run --rm -d -p 8080:8080 --name boutique boutique:local
+curl -s localhost:8080/commande
+curl -s localhost:8080/metrics | grep ^boutique_
+podman stop boutique
+</code></pre></div>
+<figure class="shot"><div class="term"><div class="tbar"><span></span><span></span><span></span><em>Terminal</em></div><pre><b class="ps">$</b> curl -s localhost:8080/metrics | grep ^boutique_
+boutique_http_requests_total{code=&quot;200&quot;,route=&quot;/commande&quot;} 1.0
+boutique_http_request_duration_seconds_bucket{le=&quot;0.05&quot;,route=&quot;/commande&quot;} 0.0
+boutique_http_request_duration_seconds_bucket{le=&quot;0.1&quot;,route=&quot;/commande&quot;} 0.0
+boutique_http_request_duration_seconds_bucket{le=&quot;0.25&quot;,route=&quot;/commande&quot;} 1.0
+...
+boutique_http_request_duration_seconds_bucket{le=&quot;+Inf&quot;,route=&quot;/commande&quot;} 1.0
+boutique_http_request_duration_seconds_count{route=&quot;/commande&quot;} 1.0
+boutique_http_request_duration_seconds_sum{route=&quot;/commande&quot;} 0.2131
+boutique_commandes_total{produit=&quot;souris&quot;} 1.0
+boutique_paniers_actifs 17.0</pre></div><figcaption><span class="tag">Exemple de sortie</span> les métriques exposées par l'application (valeurs variables).</figcaption></figure>
+<h3>Questions de compréhension</h3>
+<ol>
+<li>Pourquoi <code>boutique_http_requests_total</code> se termine-t-il par <code>_total</code> ?</li>
+<li>Dans la sortie de <code>/metrics</code>, combien de lignes <code>boutique_http_request_duration_seconds_bucket</code> voyez-vous pour une route ? À quoi correspond le bucket <code>le="+Inf"</code> ?</li>
+<li>Pourquoi ne faut-il pas mettre un identifiant client ou un numéro de commande en label ?</li>
+</ol>
+</section><section class="card"><h2 id="etape2">Étape 2 – Build et déploiement</h2>
+<p class="who">Candidat · 20 min</p>
+
+<p>L'image est construite par OKD lui-même (BuildConfig binaire), puis déployée avec 2 réplicas pour voir plus tard une courbe par pod.</p>
+<h3>2.1 Construire l'image dans le cluster</h3>
+<p>Depuis le dossier <code>~/tp-dashboard/boutique</code> :</p>
+<div class="code"><div class="clang">bash<button class="copy">Copier</button></div><pre><code class="language-bash">oc new-build --name boutique --strategy docker --binary -n $NS
+oc start-build boutique --from-dir=. --follow -n $NS
+oc get imagestream boutique -n $NS
+</code></pre></div>
+<p>L'image est maintenant dans le registre interne : <code>image-registry.openshift-image-registry.svc:5000/$NS/boutique:latest</code>.</p>
+<h3>2.2 Déployer l'application et son Service</h3>
+<div class="callout">
+<p><strong>Point clé</strong> : le port du Service porte un <strong>nom</strong> (<code>web</code>). C'est ce nom que le ServiceMonitor utilisera à l'étape 3.</p>
+</div>
+<div class="code"><div class="clang">bash<button class="copy">Copier</button></div><pre><code class="language-bash">cat &lt;&lt;EOF | oc apply -n $NS -f -
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: boutique
+  labels:
+    app: boutique
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: boutique
+  template:
+    metadata:
+      labels:
+        app: boutique
+    spec:
+      containers:
+      - name: boutique
+        image: image-registry.openshift-image-registry.svc:5000/${NS}/boutique:latest
+        ports:
+        - name: web
+          containerPort: 8080
+        readinessProbe:
+          httpGet:
+            path: /sante
+            port: web
+        livenessProbe:
+          httpGet:
+            path: /sante
+            port: web
+        resources:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            cpu: 200m
+            memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: boutique
+  labels:
+    app: boutique
+spec:
+  selector:
+    app: boutique
+  ports:
+  - name: web
+    port: 8080
+    targetPort: web
+EOF
+</code></pre></div>
+<h3>2.3 Exposer l'application</h3>
+<div class="code"><div class="clang">bash<button class="copy">Copier</button></div><pre><code class="language-bash">oc expose service boutique -n $NS
+export URL=http://$(oc get route boutique -n $NS -o jsonpath='{.spec.host}')
+echo $URL
+</code></pre></div>
+<h3>2.4 Point de contrôle</h3>
+<div class="code"><div class="clang">bash<button class="copy">Copier</button></div><pre><code class="language-bash">oc get pods -n $NS -l app=boutique        # 2 pods Running et READY 1/1
+oc get endpoints boutique -n $NS          # 2 adresses IP sur le port 8080
+curl -s $URL/
+curl -s $URL/commande
+curl -s $URL/metrics | grep ^boutique_
+</code></pre></div>
+<figure class="shot"><div class="term"><div class="tbar"><span></span><span></span><span></span><em>Terminal</em></div><pre><b class="ps">$</b> oc get pods -n $NS -l app=boutique
+NAME                        READY   STATUS    RESTARTS   AGE
+boutique-7d9f8c6b5-qm8tz    1/1     Running   0          48s
+boutique-7d9f8c6b5-xk2lp    1/1     Running   0          48s
+<b class="ps">$</b> oc get endpoints boutique -n $NS
+NAME       ENDPOINTS                           AGE
+boutique   10.128.2.41:8080,10.131.0.87:8080   52s</pre></div><figcaption><span class="tag">Exemple de sortie</span> 2 pods prêts et 2 endpoints derrière le Service.</figcaption></figure>
+<figure class="shot"><div class="console">
+<div class="browser"><span></span><span></span><span></span><div class="url">https://console-openshift-console.apps.&lt;votre-cluster&gt;/</div></div>
+<div class="mast"><b class="okd">OKD</b><div class="mast-r"><span>🔔</span><span>?</span><span>candidat01 ▾</span></div></div>
+<div class="cbody"><nav class="cnav"><div class="persp">⚙ Developer ▾</div><ul><li class="">+Add</li><li class="on">Topology</li><li class="">Observe</li><li class="">Search</li><li class="">Builds</li><li class="">Helm</li><li class="">Project</li><li class="">ConfigMaps</li><li class="">Secrets</li></ul></nav>
+<main class="cmain"><div class="proj">Project: <b>candidat01</b> ▾</div><h3 class="ctitle">Topology</h3><svg viewBox="0 0 620 230" class="topo">
+<rect x="40" y="30" width="250" height="170" rx="8" fill="#f8fbff" stroke="#bee1f4" stroke-dasharray="4 3"/>
+<text x="56" y="52" font-size="12" fill="#6a6e73">Application : boutique</text>
+<circle cx="165" cy="120" r="46" fill="#fff" stroke="#3e8635" stroke-width="6"/>
+<circle cx="165" cy="120" r="34" fill="#fff" stroke="#d2d2d2"/>
+<text x="165" y="125" text-anchor="middle" font-size="13" font-weight="600" fill="#151515">Py</text>
+<rect x="104" y="174" width="18" height="18" rx="9" fill="#004080"/><text x="113" y="187" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">D</text>
+<text x="128" y="187" font-size="12" fill="#151515">boutique</text>
+<circle cx="205" cy="82" r="11" fill="#fff" stroke="#0066cc"/><text x="205" y="86" text-anchor="middle" font-size="11" fill="#0066cc">↗</text>
+<circle cx="440" cy="120" r="40" fill="#fff" stroke="#3e8635" stroke-width="6"/>
+<circle cx="440" cy="120" r="29" fill="#fff" stroke="#d2d2d2"/>
+<text x="440" y="125" text-anchor="middle" font-size="12" fill="#151515">curl</text>
+<rect x="366" y="174" width="18" height="18" rx="9" fill="#004080"/><text x="375" y="187" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">D</text>
+<text x="390" y="187" font-size="12" fill="#151515">generateur-trafic</text>
+<line x1="398" y1="120" x2="214" y2="120" stroke="#6a6e73" stroke-dasharray="3 3"/>
+</svg><p class="cnote">Anneau vert = pods Running · flèche = route exposée</p></main></div></div><figcaption><span class="tag">Illustration (rendu indicatif)</span> Vue <b>Developer → Topology</b> : la boutique (2 pods) et, après l'étape 4, le générateur de trafic.</figcaption></figure>
+<p><strong>Question</strong> : relancez plusieurs fois <code>curl -s $URL/metrics | grep requests_total</code>. Pourquoi les valeurs semblent-elles parfois « reculer » ? (indice : 2 réplicas derrière la Route)</p>
+</section><section class="card"><h2 id="etape3">Étape 3 – ServiceMonitor</h2>
+<p class="who">Candidat · 15 min</p>
+
+<p>Le <code>ServiceMonitor</code> dit au Prometheus utilisateur : « interroge toutes les 15 s le port <code>web</code> des Services portant le label <code>app=boutique</code> ». Personne n'a besoin de modifier un fichier <code>prometheus.yml</code>.</p>
+<div class="code"><div class="clang">bash<button class="copy">Copier</button></div><pre><code class="language-bash">cat &lt;&lt;'EOF' | oc apply -n $NS -f -
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: boutique
+  labels:
+    app: boutique
+spec:
+  selector:
+    matchLabels:
+      app: boutique      # doit correspondre aux labels du Service
+  endpoints:
+  - port: web            # NOM du port du Service, pas son numéro
+    path: /metrics
+    interval: 15s
+EOF
+
+oc get servicemonitor -n $NS
+</code></pre></div>
+<h3>3.1 Vérifier que Prometheus collecte</h3>
+<p>Attendez environ 1 minute, puis dans la console :</p>
+<ol>
+<li>Passez en perspective <strong>Developer</strong>, sélectionnez votre projet.</li>
+<li>Menu <strong>Observe → Metrics</strong>, choisissez <strong>Custom query</strong>.</li>
+<li>Tapez <code>up{job="boutique"}</code> puis <strong>Run queries</strong>.</li>
+</ol>
+<p>Résultat attendu : <strong>2 séries de valeur 1</strong>, une par pod. Les labels <code>namespace</code>, <code>pod</code>, <code>service</code> et <code>job</code> ont été ajoutés automatiquement par Prometheus.</p>
+<figure class="shot"><div class="console">
+<div class="browser"><span></span><span></span><span></span><div class="url">https://console-openshift-console.apps.&lt;votre-cluster&gt;/</div></div>
+<div class="mast"><b class="okd">OKD</b><div class="mast-r"><span>🔔</span><span>?</span><span>candidat01 ▾</span></div></div>
+<div class="cbody"><nav class="cnav"><div class="persp">⚙ Developer ▾</div><ul><li class="">+Add</li><li class="">Topology</li><li class="on">Observe</li><li class="">Search</li><li class="">Builds</li><li class="">Helm</li><li class="">Project</li><li class="">ConfigMaps</li><li class="">Secrets</li></ul></nav>
+<main class="cmain"><div class="proj">Project: <b>candidat01</b> ▾</div><h3 class="ctitle">Observe</h3><div class="ctabs"><span class="">Dashboard</span><span class="on">Metrics</span><span class="">Alerts</span><span class="">Silences</span><span class="">Events</span></div><div class="qbar"><span class="btn ghost">Custom query ▾</span><span class="btn ghost">30m ▾</span><span class="btn primary">Run queries</span></div>
+<div class="qinput"><code>up{job="boutique"}</code></div><svg viewBox="0 0 880 230" class="chart"><line x1="46" x2="872" y1="8.0" y2="8.0" stroke="#e8e8e8"/><text x="40" y="12.0" text-anchor="end" font-size="10" fill="#6a6e73">1.5</text><line x1="46" x2="872" y1="58.5" y2="58.5" stroke="#e8e8e8"/><text x="40" y="62.5" text-anchor="end" font-size="10" fill="#6a6e73">1.12</text><line x1="46" x2="872" y1="109.0" y2="109.0" stroke="#e8e8e8"/><text x="40" y="113.0" text-anchor="end" font-size="10" fill="#6a6e73">0.75</text><line x1="46" x2="872" y1="159.5" y2="159.5" stroke="#e8e8e8"/><text x="40" y="163.5" text-anchor="end" font-size="10" fill="#6a6e73">0.38</text><line x1="46" x2="872" y1="210.0" y2="210.0" stroke="#e8e8e8"/><text x="40" y="214.0" text-anchor="end" font-size="10" fill="#6a6e73">0</text><text x="46.0" y="226" text-anchor="middle" font-size="10" fill="#6a6e73">09:30</text><text x="321.3" y="226" text-anchor="middle" font-size="10" fill="#6a6e73">09:40</text><text x="596.7" y="226" text-anchor="middle" font-size="10" fill="#6a6e73">09:50</text><text x="872.0" y="226" text-anchor="end" font-size="10" fill="#6a6e73">10:00</text><polyline points="46.0,75.3 67.2,75.3 88.4,75.3 109.5,75.3 130.7,75.3 151.9,75.3 173.1,75.3 194.3,75.3 215.4,75.3 236.6,75.3 257.8,75.3 279.0,75.3 300.2,75.3 321.3,75.3 342.5,75.3 363.7,75.3 384.9,75.3 406.1,75.3 427.2,75.3 448.4,75.3 469.6,75.3 490.8,75.3 511.9,75.3 533.1,75.3 554.3,75.3 575.5,75.3 596.7,75.3 617.8,75.3 639.0,75.3 660.2,75.3 681.4,75.3 702.6,75.3 723.7,75.3 744.9,75.3 766.1,75.3 787.3,75.3 808.5,75.3 829.6,75.3 850.8,75.3 872.0,75.3" fill="none" stroke="#0066cc" stroke-width="1.8"/><polyline points="46.0,75.3 67.2,75.3 88.4,75.3 109.5,75.3 130.7,75.3 151.9,75.3 173.1,75.3 194.3,75.3 215.4,75.3 236.6,75.3 257.8,75.3 279.0,75.3 300.2,75.3 321.3,75.3 342.5,75.3 363.7,75.3 384.9,75.3 406.1,75.3 427.2,75.3 448.4,75.3 469.6,75.3 490.8,75.3 511.9,75.3 533.1,75.3 554.3,75.3 575.5,75.3 596.7,75.3 617.8,75.3 639.0,75.3 660.2,75.3 681.4,75.3 702.6,75.3 723.7,75.3 744.9,75.3 766.1,75.3 787.3,75.3 808.5,75.3 829.6,75.3 850.8,75.3 872.0,75.3" fill="none" stroke="#4cb140" stroke-width="1.8"/></svg><div class="legend"><span><i style="background:#0066cc"></i>boutique-7d9f8c6b5-qm8tz</span><span><i style="background:#4cb140"></i>boutique-7d9f8c6b5-xk2lp</span></div>
+<table class="ctable"><tr><th>__name__</th><th>job</th><th>namespace</th><th>pod</th><th>service</th><th>Value</th></tr>
+<tr><td>up</td><td>boutique</td><td>candidat01</td><td>boutique-7d9f8c6b5-qm8tz</td><td>boutique</td><td>1</td></tr>
+<tr><td>up</td><td>boutique</td><td>candidat01</td><td>boutique-7d9f8c6b5-xk2lp</td><td>boutique</td><td>1</td></tr></table></div></main></div></div><figcaption><span class="tag">Illustration (rendu indicatif)</span> <b>Observe → Metrics</b> : 2 séries <code>up</code> à 1, une par pod. La collecte fonctionne.</figcaption></figure>
+<div class="callout">
+<p>Les comptes ayant les droits suffisants peuvent aussi vérifier dans <strong>Administrator → Observe → Targets</strong> (filtrer sur votre namespace) : la cible doit être <strong>Up</strong>.</p>
+</div>
+<h3>Questions</h3>
+<ol>
+<li>Que devient <code>up</code> si vous passez le Deployment à 0 réplica ? Et si le Service n'avait pas de label <code>app: boutique</code> ?</li>
+<li>Quel label identifie votre projet dans les séries ? Pourquoi est-il indispensable sur un cluster partagé par 20 candidats ?</li>
+</ol>
+</section><section class="card"><h2 id="etape4">Étape 4 – Générer du trafic</h2>
+<p class="who">Candidat · 10 min</p>
+
+<p>Un dashboard vide n'apprend rien. On déploie dans le projet un petit générateur qui appelle la boutique en continu, avec environ 9 % d'erreurs et quelques requêtes lentes.</p>
+<div class="code"><div class="clang">bash<button class="copy">Copier</button></div><pre><code class="language-bash">cat &lt;&lt;'EOF' | oc apply -n $NS -f -
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: generateur-trafic
+  labels:
+    app: generateur-trafic
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: generateur-trafic
+  template:
+    metadata:
+      labels:
+        app: generateur-trafic
+    spec:
+      containers:
+      - name: curl
+        image: registry.access.redhat.com/ubi9/ubi-minimal:latest
+        command: [&quot;/bin/bash&quot;, &quot;-c&quot;]
+        args:
+        - |
+          while true; do
+            curl -s -o /dev/null http://boutique:8080/
+            curl -s -o /dev/null http://boutique:8080/commande
+            [ $((RANDOM % 5)) -eq 0 ] &amp;&amp; curl -s -o /dev/null http://boutique:8080/erreur
+            [ $((RANDOM % 10)) -eq 0 ] &amp;&amp; curl -s -o /dev/null http://boutique:8080/lent
+            sleep 0.5
+          done
+        resources:
+          requests:
+            cpu: 10m
+            memory: 16Mi
+          limits:
+            cpu: 100m
+            memory: 64Mi
+EOF
+
+oc get pods -n $NS -l app=generateur-trafic
+</code></pre></div>
+<p>Le heredoc est entre apostrophes (<code>'EOF'</code>) pour que votre shell ne remplace pas <code>$((RANDOM ...))</code> : c'est le conteneur qui doit l'évaluer.</p>
+<p>Pendant le reste du TP, vous pourrez faire varier la charge et voir réagir les courbes :</p>
+<div class="code"><div class="clang">bash<button class="copy">Copier</button></div><pre><code class="language-bash">oc scale deployment generateur-trafic --replicas=3 -n $NS   # charge x3
+oc scale deployment generateur-trafic --replicas=0 -n $NS   # plus de trafic
+</code></pre></div>
+</section><section class="card"><h2 id="etape5">Étape 5 – PromQL progressif</h2>
+<p class="who">Candidat · 40 min</p>
+
+<p>Chaque panneau du futur dashboard est une requête PromQL. On les écrit et on les valide ici, une par une, avant de les assembler.</p>
+<p>Où : perspective <strong>Developer → Observe → Metrics → Custom query</strong>. Dans cette vue, la console filtre automatiquement sur votre projet. Choisissez une plage de <strong>30 minutes</strong>.</p>
+<h3>5.1 Du compteur brut au débit</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Requête</th>
+<th>Ce que l'on observe</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>boutique_http_requests_total</code></td>
+<td>Des courbes qui ne font que monter : un compteur brut est peu lisible</td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>rate(boutique_http_requests_total[2m])</code></td>
+<td>Le nombre de requêtes <strong>par seconde</strong>, par pod, route et code</td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>sum(rate(boutique_http_requests_total[2m]))</code></td>
+<td>Le débit total de l'application</td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>sum by (route) (rate(boutique_http_requests_total[2m]))</code></td>
+<td>Le débit par route</td>
+</tr>
+<tr>
+<td>5</td>
+<td><code>sum by (pod) (rate(boutique_http_requests_total[2m]))</code></td>
+<td>La répartition de charge entre les 2 pods</td>
+</tr>
+</tbody>
+</table></div>
+<figure class="shot"><div class="console">
+<div class="browser"><span></span><span></span><span></span><div class="url">https://console-openshift-console.apps.&lt;votre-cluster&gt;/</div></div>
+<div class="mast"><b class="okd">OKD</b><div class="mast-r"><span>🔔</span><span>?</span><span>candidat01 ▾</span></div></div>
+<div class="cbody"><nav class="cnav"><div class="persp">⚙ Developer ▾</div><ul><li class="">+Add</li><li class="">Topology</li><li class="on">Observe</li><li class="">Search</li><li class="">Builds</li><li class="">Helm</li><li class="">Project</li><li class="">ConfigMaps</li><li class="">Secrets</li></ul></nav>
+<main class="cmain"><div class="proj">Project: <b>candidat01</b> ▾</div><h3 class="ctitle">Observe</h3><div class="ctabs"><span class="">Dashboard</span><span class="on">Metrics</span><span class="">Alerts</span><span class="">Silences</span><span class="">Events</span></div><div class="qbar"><span class="btn ghost">Custom query ▾</span><span class="btn ghost">30m ▾</span><span class="btn primary">Run queries</span></div><div class="qinput"><code>sum by (route) (rate(boutique_http_requests_total[2m]))</code></div><svg viewBox="0 0 880 230" class="chart"><line x1="46" x2="872" y1="8.0" y2="8.0" stroke="#e8e8e8"/><text x="40" y="12.0" text-anchor="end" font-size="10" fill="#6a6e73">2.6</text><line x1="46" x2="872" y1="58.5" y2="58.5" stroke="#e8e8e8"/><text x="40" y="62.5" text-anchor="end" font-size="10" fill="#6a6e73">1.95</text><line x1="46" x2="872" y1="109.0" y2="109.0" stroke="#e8e8e8"/><text x="40" y="113.0" text-anchor="end" font-size="10" fill="#6a6e73">1.3</text><line x1="46" x2="872" y1="159.5" y2="159.5" stroke="#e8e8e8"/><text x="40" y="163.5" text-anchor="end" font-size="10" fill="#6a6e73">0.65</text><line x1="46" x2="872" y1="210.0" y2="210.0" stroke="#e8e8e8"/><text x="40" y="214.0" text-anchor="end" font-size="10" fill="#6a6e73">0</text><text x="46.0" y="226" text-anchor="middle" font-size="10" fill="#6a6e73">09:30</text><text x="321.3" y="226" text-anchor="middle" font-size="10" fill="#6a6e73">09:40</text><text x="596.7" y="226" text-anchor="middle" font-size="10" fill="#6a6e73">09:50</text><text x="872.0" y="226" text-anchor="end" font-size="10" fill="#6a6e73">10:00</text><polyline points="46.0,58.7 67.2,62.8 88.4,51.1 109.5,64.6 130.7,53.8 151.9,57.7 173.1,64.9 194.3,54.4 215.4,65.4 236.6,56.2 257.8,64.6 279.0,64.2 300.2,56.4 321.3,47.0 342.5,63.4 363.7,61.1 384.9,51.6 406.1,44.2 427.2,52.8 448.4,57.0 469.6,43.5 490.8,65.2 511.9,46.3 533.1,59.5 554.3,62.9 575.5,63.5 596.7,59.1 617.8,47.2 639.0,62.1 660.2,52.7 681.4,51.4 702.6,57.6 723.7,53.5 744.9,64.8 766.1,64.9 787.3,61.5 808.5,50.4 829.6,56.3 850.8,58.9 872.0,52.6" fill="none" stroke="#0066cc" stroke-width="1.8"/><polyline points="46.0,55.7 67.2,59.3 88.4,47.8 109.5,50.0 130.7,60.6 151.9,52.9 173.1,54.0 194.3,45.9 215.4,49.3 236.6,59.6 257.8,43.4 279.0,63.5 300.2,56.5 321.3,48.6 342.5,62.7 363.7,54.9 384.9,65.4 406.1,50.7 427.2,48.4 448.4,52.9 469.6,45.9 490.8,59.0 511.9,50.1 533.1,52.4 554.3,52.8 575.5,55.6 596.7,46.7 617.8,44.3 639.0,55.2 660.2,50.8 681.4,64.9 702.6,49.9 723.7,51.2 744.9,43.1 766.1,47.1 787.3,59.6 808.5,57.3 829.6,50.7 850.8,65.7 872.0,55.5" fill="none" stroke="#4cb140" stroke-width="1.8"/><polyline points="46.0,183.0 67.2,183.7 88.4,184.4 109.5,175.6 130.7,183.5 151.9,182.1 173.1,180.3 194.3,174.3 215.4,184.1 236.6,179.6 257.8,178.3 279.0,174.2 300.2,175.0 321.3,174.4 342.5,181.7 363.7,180.0 384.9,180.7 406.1,174.1 427.2,173.2 448.4,183.3 469.6,182.9 490.8,182.3 511.9,182.2 533.1,179.1 554.3,177.8 575.5,181.9 596.7,185.1 617.8,179.9 639.0,180.5 660.2,178.1 681.4,173.3 702.6,176.6 723.7,178.7 744.9,177.5 766.1,176.7 787.3,184.5 808.5,174.0 829.6,175.4 850.8,174.3 872.0,175.2" fill="none" stroke="#ec7a08" stroke-width="1.8"/><polyline points="46.0,195.5 67.2,195.4 88.4,198.2 109.5,193.2 130.7,198.5 151.9,198.5 173.1,197.2 194.3,197.6 215.4,196.0 236.6,198.6 257.8,199.1 279.0,197.7 300.2,198.2 321.3,195.7 342.5,198.9 363.7,191.0 384.9,193.4 406.1,197.7 427.2,196.8 448.4,195.9 469.6,195.7 490.8,198.0 511.9,191.2 533.1,189.9 554.3,194.8 575.5,194.6 596.7,198.3 617.8,198.2 639.0,195.9 660.2,196.7 681.4,191.4 702.6,197.6 723.7,198.9 744.9,190.3 766.1,194.2 787.3,197.8 808.5,194.1 829.6,198.9 850.8,194.2 872.0,190.0" fill="none" stroke="#5752d1" stroke-width="1.8"/></svg><div class="legend"><span><i style="background:#0066cc"></i>/</span><span><i style="background:#4cb140"></i>/commande</span><span><i style="background:#ec7a08"></i>/erreur</span><span><i style="background:#5752d1"></i>/lent</span></div></main></div></div><figcaption><span class="tag">Illustration (rendu indicatif)</span> Requête n° 4 : débit par route. <code>/</code> et <code>/commande</code> autour de 2 req/s, <code>/erreur</code> et <code>/lent</code> nettement plus bas.</figcaption></figure>
+<h3>5.2 Erreurs et latence</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Requête</th>
+<th>Ce que l'on observe</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>6</td>
+<td><code>sum(rate(boutique_http_requests_total{code=~"5.."}[5m]))</code></td>
+<td>Erreurs 5xx par seconde</td>
+</tr>
+<tr>
+<td>7</td>
+<td><code>100 * sum(rate(boutique_http_requests_total{code=~"5.."}[5m])) / sum(rate(boutique_http_requests_total[5m]))</code></td>
+<td>Taux d'erreur en % (environ 9 % avec le générateur)</td>
+</tr>
+<tr>
+<td>8</td>
+<td><code>histogram_quantile(0.95, sum by (le) (rate(boutique_http_request_duration_seconds_bucket[5m])))</code></td>
+<td>Latence p95 en secondes : 95 % des requêtes répondent plus vite</td>
+</tr>
+<tr>
+<td>9</td>
+<td><code>histogram_quantile(0.95, sum by (le, route) (rate(boutique_http_request_duration_seconds_bucket[5m])))</code></td>
+<td>Latence p95 par route : <code>/lent</code> ressort nettement</td>
+</tr>
+</tbody>
+</table></div>
+<h3>5.3 Métier et ressources</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Requête</th>
+<th>Ce que l'on observe</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>10</td>
+<td><code>60 * sum by (produit) (rate(boutique_commandes_total[5m]))</code></td>
+<td>Commandes par minute, par produit</td>
+</tr>
+<tr>
+<td>11</td>
+<td><code>sum(boutique_paniers_actifs)</code></td>
+<td>Paniers ouverts (Gauge : pas de <code>rate</code>)</td>
+</tr>
+<tr>
+<td>12</td>
+<td><code>sum by (pod) (rate(container_cpu_usage_seconds_total{container="boutique"}[5m]))</code></td>
+<td>CPU consommé par pod (en cœurs)</td>
+</tr>
+<tr>
+<td>13</td>
+<td><code>sum by (pod) (container_memory_working_set_bytes{container="boutique"})</code></td>
+<td>Mémoire utilisée par pod (octets)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Les requêtes 12 et 13 viennent du Prometheus de la plateforme (kubelet/cAdvisor), pas de l'application : la console les combine pour vous.</p>
+<h3>5.4 Exercices</h3>
+<ol>
+<li>Écrivez la <strong>latence moyenne</strong> de <code>/commande</code> à partir de <code>_sum</code> et <code>_count</code> de l'histogramme.</li>
+<li>Passez le générateur à 3 réplicas : quelles requêtes changent, lesquelles restent stables ? Pourquoi le taux d'erreur ne bouge-t-il pas ?</li>
+<li>Remplacez <code>[2m]</code> par <code>[30s]</code> dans la requête 3. Que se passe-t-il, sachant que la collecte a lieu toutes les 15 s ?</li>
+</ol>
+<details class="corrige"><summary>Corrigé des exercices 5.4</summary>
+
+<ol>
+<li><code>sum(rate(boutique_http_request_duration_seconds_sum{route="/commande"}[5m])) / sum(rate(boutique_http_request_duration_seconds_count{route="/commande"}[5m]))</code> (environ 0,22 s).</li>
+<li>Les débits (requêtes 3 à 6, 10) triplent. Le taux d'erreur (7) et les latences (8, 9) restent stables : la proportion d'erreurs et de requêtes lentes ne change pas.</li>
+<li>La courbe devient hachée, voire vide par moments : une fenêtre de <code>rate</code> doit contenir au moins 2 points. D'où la règle d'une fenêtre d'au moins 4 fois l'intervalle de collecte.</li>
+</ol>
+</details>
+
+</section><section class="card"><h2 id="etape6">Étape 6 – Dashboard console OKD</h2>
+<p class="who">Candidat · 45 min</p>
+
+<p>Un dashboard de la console OKD est une ConfigMap du namespace <code>openshift-config-managed</code> qui contient un JSON au format Grafana. Il est donc écrit « as code » et versionnable dans Git.</p>
+<p>Deux règles, car le dashboard est visible par tout le cluster :</p>
+<ul>
+<li>la ConfigMap s'appelle <strong><code>dashboard-$NS</code></strong> (c'est le seul nom que vous avez le droit de modifier) ;</li>
+<li>le titre contient votre projet et <strong>chaque requête filtre sur <code>namespace='$NS'</code></strong>, sinon vous afficheriez les données des autres candidats.</li>
+</ul>
+<p>Les requêtes PromQL utilisent des apostrophes (<code>'</code>) au lieu des guillemets : PromQL les accepte et cela évite d'échapper les guillemets dans le JSON.</p>
+<h3>6.1 Premier dashboard : un seul panneau</h3>
+<div class="code"><div class="clang">bash<button class="copy">Copier</button></div><pre><code class="language-bash">cd ~/tp-dashboard
+cat &lt;&lt;EOF &gt; dashboard-${NS}.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dashboard-${NS}
+  namespace: openshift-config-managed
+  labels:
+    console.openshift.io/dashboard: &quot;true&quot;
+    console.openshift.io/odc-dashboard: &quot;true&quot;
+data:
+  boutique-${NS}.json: |
+    {
+      &quot;title&quot;: &quot;Boutique - ${NS}&quot;,
+      &quot;tags&quot;: [&quot;boutique&quot;],
+      &quot;time&quot;: {&quot;from&quot;: &quot;now-30m&quot;, &quot;to&quot;: &quot;now&quot;},
+      &quot;refresh&quot;: &quot;30s&quot;,
+      &quot;rows&quot;: [
+        {
+          &quot;title&quot;: &quot;Trafic&quot;,
+          &quot;panels&quot;: [
+            {
+              &quot;id&quot;: 1,
+              &quot;type&quot;: &quot;graph&quot;,
+              &quot;title&quot;: &quot;Requêtes par seconde, par route&quot;,
+              &quot;span&quot;: 12,
+              &quot;targets&quot;: [
+                {&quot;expr&quot;: &quot;sum by (route) (rate(boutique_http_requests_total{namespace='${NS}'}[2m]))&quot;, &quot;legendFormat&quot;: &quot;{{route}}&quot;}
+              ]
+            }
+          ]
+        }
+      ]
+    }
+EOF
+
+oc apply -f dashboard-${NS}.yaml
+</code></pre></div>
+<p>Le heredoc <strong>n'est pas</strong> entre apostrophes ici : on veut justement que le shell remplace <code>${NS}</code> par le nom de votre projet.</p>
+<p>Affichage :</p>
+<ul>
+<li><strong>Developer → Observe → Dashboard</strong>, liste déroulante <strong>Dashboard</strong> → <code>Boutique - &lt;votre projet&gt;</code> ;</li>
+<li>le formateur le voit aussi dans <strong>Administrator → Observe → Dashboards</strong>.</li>
+</ul>
+<p>Comptez jusqu'à 1 minute et rafraîchissez la page si le dashboard n'apparaît pas tout de suite.</p>
+<h3>6.2 Dashboard complet : 5 lignes, 12 panneaux</h3>
+<p>On reprend les requêtes validées à l'étape 5 : vue d'ensemble en chiffres, puis trafic, performance, métier et ressources en courbes.</p>
+<div class="code"><div class="clang">bash<button class="copy">Copier</button></div><pre><code class="language-bash">cat &lt;&lt;EOF &gt; dashboard-${NS}.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dashboard-${NS}
+  namespace: openshift-config-managed
+  labels:
+    console.openshift.io/dashboard: &quot;true&quot;
+    console.openshift.io/odc-dashboard: &quot;true&quot;
+data:
+  boutique-${NS}.json: |
+    {
+      &quot;title&quot;: &quot;Boutique - ${NS}&quot;,
+      &quot;tags&quot;: [&quot;boutique&quot;],
+      &quot;time&quot;: {&quot;from&quot;: &quot;now-30m&quot;, &quot;to&quot;: &quot;now&quot;},
+      &quot;refresh&quot;: &quot;30s&quot;,
+      &quot;rows&quot;: [
+        {
+          &quot;title&quot;: &quot;Vue d'ensemble&quot;,
+          &quot;panels&quot;: [
+            {&quot;id&quot;: 1, &quot;type&quot;: &quot;singlestat&quot;, &quot;title&quot;: &quot;Pods disponibles&quot;, &quot;span&quot;: 3, &quot;decimals&quot;: 0, &quot;format&quot;: &quot;short&quot;,
+             &quot;targets&quot;: [{&quot;expr&quot;: &quot;sum(up{namespace='${NS}',job='boutique'})&quot;}]},
+            {&quot;id&quot;: 2, &quot;type&quot;: &quot;singlestat&quot;, &quot;title&quot;: &quot;Requêtes / s&quot;, &quot;span&quot;: 3, &quot;decimals&quot;: 1, &quot;format&quot;: &quot;short&quot;,
+             &quot;targets&quot;: [{&quot;expr&quot;: &quot;sum(rate(boutique_http_requests_total{namespace='${NS}'}[2m]))&quot;}]},
+            {&quot;id&quot;: 3, &quot;type&quot;: &quot;singlestat&quot;, &quot;title&quot;: &quot;Taux d'erreur (%)&quot;, &quot;span&quot;: 3, &quot;decimals&quot;: 1, &quot;format&quot;: &quot;percent&quot;,
+             &quot;targets&quot;: [{&quot;expr&quot;: &quot;100 * sum(rate(boutique_http_requests_total{namespace='${NS}',code=~'5..'}[5m])) / sum(rate(boutique_http_requests_total{namespace='${NS}'}[5m]))&quot;}]},
+            {&quot;id&quot;: 4, &quot;type&quot;: &quot;singlestat&quot;, &quot;title&quot;: &quot;Latence p95 (s)&quot;, &quot;span&quot;: 3, &quot;decimals&quot;: 2, &quot;format&quot;: &quot;s&quot;,
+             &quot;targets&quot;: [{&quot;expr&quot;: &quot;histogram_quantile(0.95, sum by (le) (rate(boutique_http_request_duration_seconds_bucket{namespace='${NS}'}[5m])))&quot;}]}
+          ]
+        },
+        {
+          &quot;title&quot;: &quot;Trafic&quot;,
+          &quot;panels&quot;: [
+            {&quot;id&quot;: 5, &quot;type&quot;: &quot;graph&quot;, &quot;title&quot;: &quot;Requêtes / s par route&quot;, &quot;span&quot;: 6,
+             &quot;targets&quot;: [{&quot;expr&quot;: &quot;sum by (route) (rate(boutique_http_requests_total{namespace='${NS}'}[2m]))&quot;, &quot;legendFormat&quot;: &quot;{{route}}&quot;}]},
+            {&quot;id&quot;: 6, &quot;type&quot;: &quot;graph&quot;, &quot;title&quot;: &quot;Erreurs 5xx / s par route&quot;, &quot;span&quot;: 6,
+             &quot;targets&quot;: [{&quot;expr&quot;: &quot;sum by (route) (rate(boutique_http_requests_total{namespace='${NS}',code=~'5..'}[2m]))&quot;, &quot;legendFormat&quot;: &quot;{{route}}&quot;}]}
+          ]
+        },
+        {
+          &quot;title&quot;: &quot;Performance&quot;,
+          &quot;panels&quot;: [
+            {&quot;id&quot;: 7, &quot;type&quot;: &quot;graph&quot;, &quot;title&quot;: &quot;Latence p50 / p95 / p99 (s)&quot;, &quot;span&quot;: 6,
+             &quot;targets&quot;: [
+               {&quot;expr&quot;: &quot;histogram_quantile(0.50, sum by (le) (rate(boutique_http_request_duration_seconds_bucket{namespace='${NS}'}[5m])))&quot;, &quot;legendFormat&quot;: &quot;p50&quot;},
+               {&quot;expr&quot;: &quot;histogram_quantile(0.95, sum by (le) (rate(boutique_http_request_duration_seconds_bucket{namespace='${NS}'}[5m])))&quot;, &quot;legendFormat&quot;: &quot;p95&quot;},
+               {&quot;expr&quot;: &quot;histogram_quantile(0.99, sum by (le) (rate(boutique_http_request_duration_seconds_bucket{namespace='${NS}'}[5m])))&quot;, &quot;legendFormat&quot;: &quot;p99&quot;}
+             ]},
+            {&quot;id&quot;: 8, &quot;type&quot;: &quot;graph&quot;, &quot;title&quot;: &quot;Requêtes / s par pod&quot;, &quot;span&quot;: 6,
+             &quot;targets&quot;: [{&quot;expr&quot;: &quot;sum by (pod) (rate(boutique_http_requests_total{namespace='${NS}'}[2m]))&quot;, &quot;legendFormat&quot;: &quot;{{pod}}&quot;}]}
+          ]
+        },
+        {
+          &quot;title&quot;: &quot;Métier&quot;,
+          &quot;panels&quot;: [
+            {&quot;id&quot;: 9, &quot;type&quot;: &quot;graph&quot;, &quot;title&quot;: &quot;Commandes / min par produit&quot;, &quot;span&quot;: 6,
+             &quot;targets&quot;: [{&quot;expr&quot;: &quot;60 * sum by (produit) (rate(boutique_commandes_total{namespace='${NS}'}[5m]))&quot;, &quot;legendFormat&quot;: &quot;{{produit}}&quot;}]},
+            {&quot;id&quot;: 10, &quot;type&quot;: &quot;graph&quot;, &quot;title&quot;: &quot;Paniers actifs&quot;, &quot;span&quot;: 6,
+             &quot;targets&quot;: [{&quot;expr&quot;: &quot;sum(boutique_paniers_actifs{namespace='${NS}'})&quot;, &quot;legendFormat&quot;: &quot;paniers&quot;}]}
+          ]
+        },
+        {
+          &quot;title&quot;: &quot;Ressources&quot;,
+          &quot;panels&quot;: [
+            {&quot;id&quot;: 11, &quot;type&quot;: &quot;graph&quot;, &quot;title&quot;: &quot;CPU par pod (cœurs)&quot;, &quot;span&quot;: 6,
+             &quot;targets&quot;: [{&quot;expr&quot;: &quot;sum by (pod) (rate(container_cpu_usage_seconds_total{namespace='${NS}',container='boutique'}[5m]))&quot;, &quot;legendFormat&quot;: &quot;{{pod}}&quot;}]},
+            {&quot;id&quot;: 12, &quot;type&quot;: &quot;graph&quot;, &quot;title&quot;: &quot;Mémoire par pod&quot;, &quot;span&quot;: 6, &quot;yaxes&quot;: [{&quot;format&quot;: &quot;bytes&quot;}, {&quot;format&quot;: &quot;short&quot;}],
+             &quot;targets&quot;: [{&quot;expr&quot;: &quot;sum by (pod) (container_memory_working_set_bytes{namespace='${NS}',container='boutique'})&quot;, &quot;legendFormat&quot;: &quot;{{pod}}&quot;}]}
+          ]
+        }
+      ]
+    }
+EOF
+</code></pre></div>
+<p>Avant d'appliquer, vérifiez que le JSON est valide (une virgule en trop suffit à faire disparaître le dashboard) :</p>
+<div class="code"><div class="clang">bash<button class="copy">Copier</button></div><pre><code class="language-bash">sed -n '/^  boutique-/,$p' dashboard-${NS}.yaml | tail -n +2 | python3 -m json.tool &gt; /dev/null &amp;&amp; echo &quot;JSON OK&quot;
+oc apply -f dashboard-${NS}.yaml
+</code></pre></div>
+<figure class="shot"><div class="console">
+<div class="browser"><span></span><span></span><span></span><div class="url">https://console-openshift-console.apps.&lt;votre-cluster&gt;/</div></div>
+<div class="mast"><b class="okd">OKD</b><div class="mast-r"><span>🔔</span><span>?</span><span>candidat01 ▾</span></div></div>
+<div class="cbody"><nav class="cnav"><div class="persp">⚙ Developer ▾</div><ul><li class="">+Add</li><li class="">Topology</li><li class="on">Observe</li><li class="">Search</li><li class="">Builds</li><li class="">Helm</li><li class="">Project</li><li class="">ConfigMaps</li><li class="">Secrets</li></ul></nav>
+<main class="cmain"><div class="proj">Project: <b>candidat01</b> ▾</div><h3 class="ctitle">Observe</h3><div class="ctabs"><span class="on">Dashboard</span><span class="">Metrics</span><span class="">Alerts</span><span class="">Silences</span><span class="">Events</span></div><div class="qbar"><span class="btn ghost">Dashboard : Boutique - candidat01 ▾</span><span class="btn ghost">Time range : 30m ▾</span><span class="btn ghost">Refresh : 30s ▾</span></div><div class="drow">Vue d'ensemble</div><div class="grid4"><div class="stat"><div class="st">Pods disponibles</div><div class="sv" style="color:#151515">2</div></div><div class="stat"><div class="st">Requêtes / s</div><div class="sv" style="color:#151515">4.6</div></div><div class="stat"><div class="st">Taux d'erreur (%)</div><div class="sv" style="color:#151515">8.7 %</div></div><div class="stat"><div class="st">Latence p95 (s)</div><div class="sv" style="color:#151515">0.38 s</div></div></div><div class="drow">Trafic</div><div class="grid2"><div class="panel"><div class="pt">Requêtes / s par route</div><svg viewBox="0 0 620 210" class="chart"><line x1="46" x2="612" y1="8.0" y2="8.0" stroke="#e8e8e8"/><text x="40" y="12.0" text-anchor="end" font-size="10" fill="#6a6e73">5</text><line x1="46" x2="612" y1="53.5" y2="53.5" stroke="#e8e8e8"/><text x="40" y="57.5" text-anchor="end" font-size="10" fill="#6a6e73">3.75</text><line x1="46" x2="612" y1="99.0" y2="99.0" stroke="#e8e8e8"/><text x="40" y="103.0" text-anchor="end" font-size="10" fill="#6a6e73">2.5</text><line x1="46" x2="612" y1="144.5" y2="144.5" stroke="#e8e8e8"/><text x="40" y="148.5" text-anchor="end" font-size="10" fill="#6a6e73">1.25</text><line x1="46" x2="612" y1="190.0" y2="190.0" stroke="#e8e8e8"/><text x="40" y="194.0" text-anchor="end" font-size="10" fill="#6a6e73">0</text><text x="46.0" y="206" text-anchor="middle" font-size="10" fill="#6a6e73">09:30</text><text x="234.7" y="206" text-anchor="middle" font-size="10" fill="#6a6e73">09:40</text><text x="423.3" y="206" text-anchor="middle" font-size="10" fill="#6a6e73">09:50</text><text x="612.0" y="206" text-anchor="end" font-size="10" fill="#6a6e73">10:00</text><polyline points="46.0,113.2 60.5,115.1 75.0,119.8 89.5,118.7 104.1,120.8 118.6,114.2 133.1,116.8 147.6,114.2 162.1,119.1 176.6,120.2 191.1,113.8 205.6,111.9 220.2,113.3 234.7,113.9 249.2,113.7 263.7,114.6 278.2,120.2 292.7,117.0 307.2,118.8 321.7,122.3 336.3,122.4 350.8,119.6 365.3,119.8 379.8,115.1 394.3,112.2 408.8,117.8 423.3,39.6 437.8,39.1 452.4,39.4 466.9,45.9 481.4,47.5 495.9,47.4 510.4,47.7 524.9,47.6 539.4,115.8 553.9,112.8 568.5,113.5 583.0,117.4 597.5,115.5 612.0,113.9" fill="none" stroke="#0066cc" stroke-width="1.8"/><polyline points="46.0,121.7 60.5,115.4 75.0,112.7 89.5,114.1 104.1,114.5 118.6,117.4 133.1,120.7 147.6,114.0 162.1,119.0 176.6,113.9 191.1,112.0 205.6,118.3 220.2,118.3 234.7,112.3 249.2,114.7 263.7,120.8 278.2,121.3 292.7,121.0 307.2,112.8 321.7,113.9 336.3,121.1 350.8,113.6 365.3,112.0 379.8,115.5 394.3,118.8 408.8,116.7 423.3,48.4 437.8,49.7 452.4,39.3 466.9,42.8 481.4,44.1 495.9,39.7 510.4,45.1 524.9,40.3 539.4,113.6 553.9,120.4 568.5,119.9 583.0,119.5 597.5,120.0 612.0,116.3" fill="none" stroke="#4cb140" stroke-width="1.8"/><polyline points="46.0,176.8 60.5,175.9 75.0,177.6 89.5,173.1 104.1,176.3 118.6,175.7 133.1,175.0 147.6,173.1 162.1,175.9 176.6,173.0 191.1,175.4 205.6,175.3 220.2,175.3 234.7,178.2 249.2,175.8 263.7,177.3 278.2,178.3 292.7,173.7 307.2,177.3 321.7,175.6 336.3,174.1 350.8,175.1 365.3,176.5 379.8,175.3 394.3,175.1 408.8,173.8 423.3,177.7 437.8,175.1 452.4,176.9 466.9,176.7 481.4,173.9 495.9,175.4 510.4,175.1 524.9,173.9 539.4,173.0 553.9,175.8 568.5,174.8 583.0,175.4 597.5,175.4 612.0,174.3" fill="none" stroke="#ec7a08" stroke-width="1.8"/></svg><div class="legend"><span><i style="background:#0066cc"></i>/</span><span><i style="background:#4cb140"></i>/commande</span><span><i style="background:#ec7a08"></i>/erreur</span></div></div><div class="panel"><div class="pt">Erreurs 5xx / s par route</div><svg viewBox="0 0 620 210" class="chart"><line x1="46" x2="612" y1="8.0" y2="8.0" stroke="#e8e8e8"/><text x="40" y="12.0" text-anchor="end" font-size="10" fill="#6a6e73">1.2</text><line x1="46" x2="612" y1="53.5" y2="53.5" stroke="#e8e8e8"/><text x="40" y="57.5" text-anchor="end" font-size="10" fill="#6a6e73">0.9</text><line x1="46" x2="612" y1="99.0" y2="99.0" stroke="#e8e8e8"/><text x="40" y="103.0" text-anchor="end" font-size="10" fill="#6a6e73">0.6</text><line x1="46" x2="612" y1="144.5" y2="144.5" stroke="#e8e8e8"/><text x="40" y="148.5" text-anchor="end" font-size="10" fill="#6a6e73">0.3</text><line x1="46" x2="612" y1="190.0" y2="190.0" stroke="#e8e8e8"/><text x="40" y="194.0" text-anchor="end" font-size="10" fill="#6a6e73">0</text><text x="46.0" y="206" text-anchor="middle" font-size="10" fill="#6a6e73">09:30</text><text x="234.7" y="206" text-anchor="middle" font-size="10" fill="#6a6e73">09:40</text><text x="423.3" y="206" text-anchor="middle" font-size="10" fill="#6a6e73">09:50</text><text x="612.0" y="206" text-anchor="end" font-size="10" fill="#6a6e73">10:00</text><polyline points="46.0,130.5 60.5,128.5 75.0,129.9 89.5,118.6 104.1,124.5 118.6,120.2 133.1,118.6 147.6,135.2 162.1,127.9 176.6,118.6 191.1,121.1 205.6,138.1 220.2,138.5 234.7,130.7 249.2,139.7 263.7,135.6 278.2,139.7 292.7,125.2 307.2,122.4 321.7,119.7 336.3,137.7 350.8,124.1 365.3,125.4 379.8,138.0 394.3,120.0 408.8,118.0 423.3,75.5 437.8,57.7 452.4,71.1 466.9,69.0 481.4,56.8 495.9,60.6 510.4,76.9 524.9,70.3 539.4,129.0 553.9,133.2 568.5,136.7 583.0,133.7 597.5,123.9 612.0,141.0" fill="none" stroke="#0066cc" stroke-width="1.8"/></svg><div class="legend"><span><i style="background:#0066cc"></i>/erreur</span></div></div></div><div class="drow">Performance</div><div class="grid2"><div class="panel"><div class="pt">Latence p50 / p95 / p99 (s)</div><svg viewBox="0 0 620 210" class="chart"><line x1="46" x2="612" y1="8.0" y2="8.0" stroke="#e8e8e8"/><text x="40" y="12.0" text-anchor="end" font-size="10" fill="#6a6e73">2.5</text><line x1="46" x2="612" y1="53.5" y2="53.5" stroke="#e8e8e8"/><text x="40" y="57.5" text-anchor="end" font-size="10" fill="#6a6e73">1.88</text><line x1="46" x2="612" y1="99.0" y2="99.0" stroke="#e8e8e8"/><text x="40" y="103.0" text-anchor="end" font-size="10" fill="#6a6e73">1.25</text><line x1="46" x2="612" y1="144.5" y2="144.5" stroke="#e8e8e8"/><text x="40" y="148.5" text-anchor="end" font-size="10" fill="#6a6e73">0.62</text><line x1="46" x2="612" y1="190.0" y2="190.0" stroke="#e8e8e8"/><text x="40" y="194.0" text-anchor="end" font-size="10" fill="#6a6e73">0</text><text x="46.0" y="206" text-anchor="middle" font-size="10" fill="#6a6e73">09:30</text><text x="234.7" y="206" text-anchor="middle" font-size="10" fill="#6a6e73">09:40</text><text x="423.3" y="206" text-anchor="middle" font-size="10" fill="#6a6e73">09:50</text><text x="612.0" y="206" text-anchor="end" font-size="10" fill="#6a6e73">10:00</text><polyline points="46.0,181.1 60.5,181.4 75.0,182.7 89.5,181.8 104.1,180.9 118.6,181.2 133.1,182.5 147.6,179.9 162.1,180.4 176.6,179.9 191.1,182.4 205.6,181.9 220.2,182.6 234.7,180.5 249.2,181.9 263.7,182.3 278.2,181.5 292.7,180.1 307.2,180.3 321.7,182.0 336.3,182.3 350.8,180.0 365.3,181.1 379.8,180.7 394.3,182.5 408.8,182.6 423.3,180.7 437.8,181.5 452.4,182.5 466.9,180.0 481.4,180.9 495.9,180.4 510.4,182.5 524.9,180.2 539.4,182.5 553.9,180.2 568.5,181.4 583.0,181.7 597.5,181.1 612.0,180.0" fill="none" stroke="#0066cc" stroke-width="1.8"/><polyline points="46.0,164.0 60.5,165.0 75.0,162.1 89.5,164.2 104.1,165.2 118.6,164.8 133.1,165.6 147.6,164.5 162.1,163.7 176.6,163.8 191.1,160.4 205.6,163.9 220.2,162.3 234.7,164.7 249.2,163.4 263.7,165.8 278.2,164.2 292.7,165.9 307.2,160.6 321.7,162.0 336.3,164.6 350.8,162.5 365.3,159.2 379.8,165.2 394.3,160.0 408.8,162.8 423.3,162.4 437.8,159.9 452.4,163.1 466.9,162.3 481.4,161.0 495.9,158.8 510.4,163.5 524.9,159.9 539.4,160.8 553.9,161.3 568.5,163.0 583.0,163.4 597.5,165.6 612.0,165.0" fill="none" stroke="#4cb140" stroke-width="1.8"/><polyline points="46.0,92.3 60.5,63.0 75.0,84.2 89.5,88.2 104.1,91.7 118.6,58.6 133.1,57.3 147.6,66.1 162.1,83.0 176.6,84.8 191.1,82.6 205.6,75.3 220.2,88.5 234.7,75.9 249.2,83.9 263.7,53.3 278.2,52.9 292.7,71.5 307.2,84.7 321.7,53.2 336.3,81.8 350.8,79.8 365.3,95.3 379.8,78.7 394.3,74.6 408.8,73.4 423.3,86.6 437.8,73.3 452.4,95.1 466.9,83.8 481.4,91.4 495.9,77.9 510.4,93.5 524.9,94.4 539.4,82.1 553.9,85.2 568.5,69.8 583.0,72.2 597.5,62.6 612.0,66.6" fill="none" stroke="#ec7a08" stroke-width="1.8"/></svg><div class="legend"><span><i style="background:#0066cc"></i>p50</span><span><i style="background:#4cb140"></i>p95</span><span><i style="background:#ec7a08"></i>p99</span></div></div><div class="panel"><div class="pt">Requêtes / s par pod</div><svg viewBox="0 0 620 210" class="chart"><line x1="46" x2="612" y1="8.0" y2="8.0" stroke="#e8e8e8"/><text x="40" y="12.0" text-anchor="end" font-size="10" fill="#6a6e73">5</text><line x1="46" x2="612" y1="53.5" y2="53.5" stroke="#e8e8e8"/><text x="40" y="57.5" text-anchor="end" font-size="10" fill="#6a6e73">3.75</text><line x1="46" x2="612" y1="99.0" y2="99.0" stroke="#e8e8e8"/><text x="40" y="103.0" text-anchor="end" font-size="10" fill="#6a6e73">2.5</text><line x1="46" x2="612" y1="144.5" y2="144.5" stroke="#e8e8e8"/><text x="40" y="148.5" text-anchor="end" font-size="10" fill="#6a6e73">1.25</text><line x1="46" x2="612" y1="190.0" y2="190.0" stroke="#e8e8e8"/><text x="40" y="194.0" text-anchor="end" font-size="10" fill="#6a6e73">0</text><text x="46.0" y="206" text-anchor="middle" font-size="10" fill="#6a6e73">09:30</text><text x="234.7" y="206" text-anchor="middle" font-size="10" fill="#6a6e73">09:40</text><text x="423.3" y="206" text-anchor="middle" font-size="10" fill="#6a6e73">09:50</text><text x="612.0" y="206" text-anchor="end" font-size="10" fill="#6a6e73">10:00</text><polyline points="46.0,103.1 60.5,100.8 75.0,107.9 89.5,108.8 104.1,99.2 118.6,111.4 133.1,103.0 147.6,104.2 162.1,112.9 176.6,101.4 191.1,100.6 205.6,104.4 220.2,102.9 234.7,101.7 249.2,111.5 263.7,105.9 278.2,106.2 292.7,101.4 307.2,101.8 321.7,101.5 336.3,105.1 350.8,100.6 365.3,103.6 379.8,103.5 394.3,110.2 408.8,113.1 423.3,38.8 437.8,35.5 452.4,39.2 466.9,28.6 481.4,32.6 495.9,31.6 510.4,31.6 524.9,30.8 539.4,106.4 553.9,113.5 568.5,101.9 583.0,102.7 597.5,106.2 612.0,105.8" fill="none" stroke="#0066cc" stroke-width="1.8"/><polyline points="46.0,104.0 60.5,112.6 75.0,102.8 89.5,109.9 104.1,112.5 118.6,109.7 133.1,102.9 147.6,110.6 162.1,102.8 176.6,99.4 191.1,106.4 205.6,108.0 220.2,106.6 234.7,103.6 249.2,102.4 263.7,104.6 278.2,104.2 292.7,112.4 307.2,111.4 321.7,109.9 336.3,102.7 350.8,109.1 365.3,105.3 379.8,113.4 394.3,112.7 408.8,109.6 423.3,31.0 437.8,30.7 452.4,30.9 466.9,36.5 481.4,33.2 495.9,34.0 510.4,34.0 524.9,39.0 539.4,100.5 553.9,110.7 568.5,99.3 583.0,99.9 597.5,113.3 612.0,106.9" fill="none" stroke="#4cb140" stroke-width="1.8"/></svg><div class="legend"><span><i style="background:#0066cc"></i>boutique-…-qm8tz</span><span><i style="background:#4cb140"></i>boutique-…-xk2lp</span></div></div></div></main></div></div><figcaption><span class="tag">Illustration (rendu indicatif)</span> Le dashboard <b>Boutique - candidat01</b> dans <b>Developer → Observe → Dashboard</b>. La bosse au milieu correspond au passage du générateur à 3 réplicas.</figcaption></figure>
+<h3>6.3 Faire vivre le dashboard</h3>
+<p>Gardez le dashboard ouvert et observez la réaction des panneaux :</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Action</th>
+<th>Commande</th>
+<th>Panneaux qui doivent réagir</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Charge x3</td>
+<td><code>oc scale deployment generateur-trafic --replicas=3 -n $NS</code></td>
+<td>Requêtes / s, Commandes / min, CPU</td>
+</tr>
+<tr>
+<td>Un pod en moins</td>
+<td><code>oc scale deployment boutique --replicas=1 -n $NS</code></td>
+<td>Pods disponibles, Requêtes / s par pod</td>
+</tr>
+<tr>
+<td>Rafale de requêtes lentes</td>
+<td><code>for i in $(seq 1 20); do curl -s -o /dev/null $URL/lent &amp; done; wait</code></td>
+<td>Latence p95 / p99</td>
+</tr>
+<tr>
+<td>Arrêt du trafic</td>
+<td><code>oc scale deployment generateur-trafic --replicas=0 -n $NS</code></td>
+<td>Toutes les courbes de débit retombent à 0</td>
+</tr>
+</tbody>
+</table></div>
+<p>Remettez ensuite 2 pods boutique et 1 générateur.</p>
+<h3>6.4 Exercices</h3>
+<ol>
+<li>Ajoutez dans la ligne « Performance » un panneau <strong>Latence moyenne de /commande</strong> (requête de l'exercice 5.4).</li>
+<li>Ajoutez une ligne « Disponibilité » avec un singlestat <strong>% de requêtes réussies sur 1 h</strong> (codes 2xx sur le total, fenêtre <code>[1h]</code>).</li>
+<li>Versionnez <code>dashboard-${NS}.yaml</code> dans votre dépôt Git personnel.</li>
+</ol>
+</section><section class="card"><h2 id="etape7">Étape 7 – Grafana dans son projet</h2>
+<p class="who">Candidat · 45 min</p>
+
+<p>Chaque candidat déploie sa propre instance Grafana, qui lit les métriques de <strong>son seul projet</strong> via le Thanos Querier d'OKD. Son dashboard est décrit par une ressource <code>GrafanaDashboard</code>.</p>
+<div class="callout">
+<p><strong>Pourquoi c'est sûr</strong> : Grafana interroge le port <strong>9092</strong> de Thanos Querier (mode « tenancy »). Ce port exige un paramètre <code>namespace</code> et vérifie que le jeton utilisé a bien le droit de lire ce projet.</p>
+</div>
+<h3>7.1 Un compte de service en lecture pour Grafana</h3>
+<div class="code"><div class="clang">bash<button class="copy">Copier</button></div><pre><code class="language-bash">oc create serviceaccount grafana-lecteur -n $NS
+oc adm policy add-role-to-user view -z grafana-lecteur -n $NS
+
+cat &lt;&lt;'EOF' | oc apply -n $NS -f -
+apiVersion: v1
+kind: Secret
+metadata:
+  name: grafana-lecteur-token
+  annotations:
+    kubernetes.io/service-account.name: grafana-lecteur
+type: kubernetes.io/service-account-token
+EOF
+
+# Le champ token doit être rempli automatiquement
+oc get secret grafana-lecteur-token -n $NS -o jsonpath='{.data.token}' | head -c 20; echo
+</code></pre></div>
+<h3>7.2 L'instance Grafana</h3>
+<div class="code"><div class="clang">bash<button class="copy">Copier</button></div><pre><code class="language-bash">cat &lt;&lt;EOF | oc apply -n $NS -f -
+apiVersion: grafana.integreatly.org/v1beta1
+kind: Grafana
+metadata:
+  name: grafana
+  labels:
+    dashboards: grafana-${NS}
+spec:
+  config:
+    log:
+      mode: console
+    auth:
+      disable_login_form: &quot;false&quot;
+    security:
+      admin_user: admin
+      admin_password: &quot;Tp-${NS}-2026&quot;
+  route:
+    spec:
+      tls:
+        termination: edge
+EOF
+
+oc get pods -n $NS -l app=grafana        # attendre Running
+oc get route -n $NS | grep grafana
+</code></pre></div>
+<p>Ouvrez l'URL de la route en HTTPS et connectez-vous avec <code>admin</code> et le mot de passe ci-dessus. En production, ce mot de passe viendrait d'un Secret, jamais du YAML.</p>
+<h3>7.3 La source de données Prometheus</h3>
+<p>Dans ce heredoc, <code>\${token}</code> est échappé : c'est l'opérateur, pas votre shell, qui le remplace par le jeton du Secret.</p>
+<div class="code"><div class="clang">bash<button class="copy">Copier</button></div><pre><code class="language-bash">cat &lt;&lt;EOF | oc apply -n $NS -f -
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDatasource
+metadata:
+  name: prometheus-okd
+spec:
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana-${NS}
+  valuesFrom:
+  - targetPath: secureJsonData.httpHeaderValue1
+    valueFrom:
+      secretKeyRef:
+        name: grafana-lecteur-token
+        key: token
+  datasource:
+    name: Prometheus OKD
+    type: prometheus
+    access: proxy
+    isDefault: true
+    url: https://thanos-querier.openshift-monitoring.svc.cluster.local:9092
+    jsonData:
+      tlsSkipVerify: true
+      httpHeaderName1: Authorization
+      customQueryParameters: &quot;namespace=${NS}&quot;
+      timeInterval: 15s
+    secureJsonData:
+      httpHeaderValue1: &quot;Bearer \${token}&quot;
+EOF
+</code></pre></div>
+<p>Contrôle : dans Grafana, <strong>Connections → Data sources → Prometheus OKD → Save &amp; test</strong>, puis <strong>Explore</strong> avec <code>sum(rate(boutique_http_requests_total[2m]))</code>. L'autocomplétion peut rester vide (le port 9092 ne sert que les requêtes) : ce n'est pas une erreur.</p>
+<p>Ici, plus besoin de <code>namespace='...'</code> dans les requêtes : le filtre est imposé par la source de données.</p>
+<h3>7.4 Le dashboard en ressource GrafanaDashboard</h3>
+<div class="code"><div class="clang">bash<button class="copy">Copier</button></div><pre><code class="language-bash">cat &lt;&lt;EOF | oc apply -n $NS -f -
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: boutique
+spec:
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana-${NS}
+  json: |
+    {
+      &quot;title&quot;: &quot;Boutique - ${NS}&quot;,
+      &quot;uid&quot;: &quot;boutique-${NS}&quot;,
+      &quot;time&quot;: {&quot;from&quot;: &quot;now-30m&quot;, &quot;to&quot;: &quot;now&quot;},
+      &quot;refresh&quot;: &quot;30s&quot;,
+      &quot;schemaVersion&quot;: 39,
+      &quot;panels&quot;: [
+        {&quot;id&quot;: 1, &quot;type&quot;: &quot;stat&quot;, &quot;title&quot;: &quot;Pods disponibles&quot;, &quot;gridPos&quot;: {&quot;x&quot;: 0, &quot;y&quot;: 0, &quot;w&quot;: 6, &quot;h&quot;: 4},
+         &quot;targets&quot;: [{&quot;refId&quot;: &quot;A&quot;, &quot;expr&quot;: &quot;sum(up{job='boutique'})&quot;}]},
+        {&quot;id&quot;: 2, &quot;type&quot;: &quot;stat&quot;, &quot;title&quot;: &quot;Requêtes / s&quot;, &quot;gridPos&quot;: {&quot;x&quot;: 6, &quot;y&quot;: 0, &quot;w&quot;: 6, &quot;h&quot;: 4},
+         &quot;fieldConfig&quot;: {&quot;defaults&quot;: {&quot;unit&quot;: &quot;reqps&quot;, &quot;decimals&quot;: 1}},
+         &quot;targets&quot;: [{&quot;refId&quot;: &quot;A&quot;, &quot;expr&quot;: &quot;sum(rate(boutique_http_requests_total[2m]))&quot;}]},
+        {&quot;id&quot;: 3, &quot;type&quot;: &quot;stat&quot;, &quot;title&quot;: &quot;Taux d'erreur&quot;, &quot;gridPos&quot;: {&quot;x&quot;: 12, &quot;y&quot;: 0, &quot;w&quot;: 6, &quot;h&quot;: 4},
+         &quot;fieldConfig&quot;: {&quot;defaults&quot;: {&quot;unit&quot;: &quot;percent&quot;, &quot;decimals&quot;: 1,
+           &quot;thresholds&quot;: {&quot;mode&quot;: &quot;absolute&quot;, &quot;steps&quot;: [{&quot;color&quot;: &quot;green&quot;, &quot;value&quot;: null}, {&quot;color&quot;: &quot;orange&quot;, &quot;value&quot;: 5}, {&quot;color&quot;: &quot;red&quot;, &quot;value&quot;: 10}]}}},
+         &quot;targets&quot;: [{&quot;refId&quot;: &quot;A&quot;, &quot;expr&quot;: &quot;100 * sum(rate(boutique_http_requests_total{code=~'5..'}[5m])) / sum(rate(boutique_http_requests_total[5m]))&quot;}]},
+        {&quot;id&quot;: 4, &quot;type&quot;: &quot;stat&quot;, &quot;title&quot;: &quot;Latence p95&quot;, &quot;gridPos&quot;: {&quot;x&quot;: 18, &quot;y&quot;: 0, &quot;w&quot;: 6, &quot;h&quot;: 4},
+         &quot;fieldConfig&quot;: {&quot;defaults&quot;: {&quot;unit&quot;: &quot;s&quot;, &quot;decimals&quot;: 2,
+           &quot;thresholds&quot;: {&quot;mode&quot;: &quot;absolute&quot;, &quot;steps&quot;: [{&quot;color&quot;: &quot;green&quot;, &quot;value&quot;: null}, {&quot;color&quot;: &quot;red&quot;, &quot;value&quot;: 1}]}}},
+         &quot;targets&quot;: [{&quot;refId&quot;: &quot;A&quot;, &quot;expr&quot;: &quot;histogram_quantile(0.95, sum by (le) (rate(boutique_http_request_duration_seconds_bucket[5m])))&quot;}]},
+        {&quot;id&quot;: 5, &quot;type&quot;: &quot;timeseries&quot;, &quot;title&quot;: &quot;Requêtes / s par route&quot;, &quot;gridPos&quot;: {&quot;x&quot;: 0, &quot;y&quot;: 4, &quot;w&quot;: 12, &quot;h&quot;: 8},
+         &quot;fieldConfig&quot;: {&quot;defaults&quot;: {&quot;unit&quot;: &quot;reqps&quot;}},
+         &quot;targets&quot;: [{&quot;refId&quot;: &quot;A&quot;, &quot;expr&quot;: &quot;sum by (route) (rate(boutique_http_requests_total[2m]))&quot;, &quot;legendFormat&quot;: &quot;{{route}}&quot;}]},
+        {&quot;id&quot;: 6, &quot;type&quot;: &quot;timeseries&quot;, &quot;title&quot;: &quot;Latence p50 / p95 / p99&quot;, &quot;gridPos&quot;: {&quot;x&quot;: 12, &quot;y&quot;: 4, &quot;w&quot;: 12, &quot;h&quot;: 8},
+         &quot;fieldConfig&quot;: {&quot;defaults&quot;: {&quot;unit&quot;: &quot;s&quot;}},
+         &quot;targets&quot;: [
+           {&quot;refId&quot;: &quot;A&quot;, &quot;expr&quot;: &quot;histogram_quantile(0.50, sum by (le) (rate(boutique_http_request_duration_seconds_bucket[5m])))&quot;, &quot;legendFormat&quot;: &quot;p50&quot;},
+           {&quot;refId&quot;: &quot;B&quot;, &quot;expr&quot;: &quot;histogram_quantile(0.95, sum by (le) (rate(boutique_http_request_duration_seconds_bucket[5m])))&quot;, &quot;legendFormat&quot;: &quot;p95&quot;},
+           {&quot;refId&quot;: &quot;C&quot;, &quot;expr&quot;: &quot;histogram_quantile(0.99, sum by (le) (rate(boutique_http_request_duration_seconds_bucket[5m])))&quot;, &quot;legendFormat&quot;: &quot;p99&quot;}]},
+        {&quot;id&quot;: 7, &quot;type&quot;: &quot;barchart&quot;, &quot;title&quot;: &quot;Commandes sur 15 min par produit&quot;, &quot;gridPos&quot;: {&quot;x&quot;: 0, &quot;y&quot;: 12, &quot;w&quot;: 12, &quot;h&quot;: 8},
+         &quot;targets&quot;: [{&quot;refId&quot;: &quot;A&quot;, &quot;expr&quot;: &quot;sum by (produit) (increase(boutique_commandes_total[15m]))&quot;, &quot;legendFormat&quot;: &quot;{{produit}}&quot;, &quot;instant&quot;: true, &quot;format&quot;: &quot;table&quot;}]},
+        {&quot;id&quot;: 8, &quot;type&quot;: &quot;timeseries&quot;, &quot;title&quot;: &quot;Mémoire par pod&quot;, &quot;gridPos&quot;: {&quot;x&quot;: 12, &quot;y&quot;: 12, &quot;w&quot;: 12, &quot;h&quot;: 8},
+         &quot;fieldConfig&quot;: {&quot;defaults&quot;: {&quot;unit&quot;: &quot;bytes&quot;}},
+         &quot;targets&quot;: [{&quot;refId&quot;: &quot;A&quot;, &quot;expr&quot;: &quot;sum by (pod) (container_memory_working_set_bytes{container='boutique'})&quot;, &quot;legendFormat&quot;: &quot;{{pod}}&quot;}]}
+      ]
+    }
+EOF
+
+oc get grafanadashboard -n $NS
+</code></pre></div>
+<p>Le dashboard apparaît dans Grafana sous <strong>Dashboards</strong> après quelques secondes.</p>
+<figure class="shot"><div class="console"><div class="browser"><span></span><span></span><span></span><div class="url">https://grafana-route-candidat01.apps.&lt;votre-cluster&gt;/d/boutique-candidat01</div></div><div class="graf"><div class="gtop"><span>☰ Home › Dashboards › <b>Boutique - candidat01</b></span><span class="gtr">⏱ Last 30 minutes ▾ &nbsp; ⟳ 30s</span></div><div class="ggrid4"><div class="gstat green"><div>Pods disponibles</div><b>2</b></div><div class="gstat green"><div>Requêtes / s</div><b>4.6 req/s</b></div><div class="gstat orange"><div>Taux d'erreur</div><b>8.7%</b></div><div class="gstat green"><div>Latence p95</div><b>382 ms</b></div></div><div class="ggrid2"><div class="panel dark"><div class="pt">Requêtes / s par route</div><svg viewBox="0 0 620 210" class="chart"><line x1="46" x2="612" y1="8.0" y2="8.0" stroke="#2c3036"/><text x="40" y="12.0" text-anchor="end" font-size="10" fill="#9fa7b3">2.6</text><line x1="46" x2="612" y1="53.5" y2="53.5" stroke="#2c3036"/><text x="40" y="57.5" text-anchor="end" font-size="10" fill="#9fa7b3">1.95</text><line x1="46" x2="612" y1="99.0" y2="99.0" stroke="#2c3036"/><text x="40" y="103.0" text-anchor="end" font-size="10" fill="#9fa7b3">1.3</text><line x1="46" x2="612" y1="144.5" y2="144.5" stroke="#2c3036"/><text x="40" y="148.5" text-anchor="end" font-size="10" fill="#9fa7b3">0.65</text><line x1="46" x2="612" y1="190.0" y2="190.0" stroke="#2c3036"/><text x="40" y="194.0" text-anchor="end" font-size="10" fill="#9fa7b3">0</text><text x="46.0" y="206" text-anchor="middle" font-size="10" fill="#9fa7b3">09:30</text><text x="234.7" y="206" text-anchor="middle" font-size="10" fill="#9fa7b3">09:40</text><text x="423.3" y="206" text-anchor="middle" font-size="10" fill="#9fa7b3">09:50</text><text x="612.0" y="206" text-anchor="end" font-size="10" fill="#9fa7b3">10:00</text><polyline points="46.0,43.3 60.5,40.2 75.0,51.1 89.5,54.9 104.1,56.1 118.6,40.6 133.1,56.1 147.6,48.3 162.1,57.5 176.6,49.5 191.1,40.5 205.6,57.7 220.2,43.3 234.7,49.8 249.2,41.9 263.7,45.7 278.2,55.6 292.7,41.6 307.2,50.3 321.7,60.0 336.3,60.4 350.8,50.2 365.3,51.0 379.8,54.2 394.3,57.5 408.8,53.3 423.3,53.9 437.8,42.9 452.4,60.5 466.9,44.7 481.4,42.9 495.9,58.0 510.4,41.0 524.9,45.5 539.4,41.6 553.9,54.4 568.5,52.7 583.0,52.2 597.5,39.5 612.0,48.1" fill="none" stroke="#0066cc" stroke-width="1.8"/><polyline points="46.0,52.9 60.5,51.5 75.0,54.7 89.5,59.5 104.1,58.4 118.6,43.0 133.1,54.5 147.6,40.9 162.1,55.3 176.6,54.9 191.1,49.8 205.6,56.5 220.2,52.7 234.7,40.4 249.2,41.9 263.7,43.4 278.2,47.3 292.7,41.3 307.2,40.7 321.7,49.0 336.3,45.4 350.8,59.5 365.3,45.1 379.8,51.0 394.3,44.7 408.8,47.0 423.3,54.5 437.8,59.5 452.4,41.0 466.9,57.8 481.4,50.6 495.9,53.3 510.4,54.2 524.9,45.0 539.4,40.0 553.9,55.0 568.5,46.7 583.0,54.2 597.5,48.8 612.0,52.2" fill="none" stroke="#4cb140" stroke-width="1.8"/><polyline points="46.0,165.7 60.5,165.8 75.0,165.3 89.5,157.5 104.1,162.0 118.6,165.1 133.1,157.4 147.6,156.4 162.1,162.6 176.6,166.0 191.1,165.4 205.6,166.6 220.2,163.8 234.7,166.6 249.2,164.9 263.7,164.7 278.2,161.2 292.7,157.7 307.2,159.2 321.7,163.0 336.3,163.0 350.8,161.7 365.3,163.4 379.8,163.8 394.3,166.9 408.8,164.5 423.3,156.8 437.8,166.2 452.4,162.0 466.9,160.5 481.4,157.9 495.9,165.2 510.4,164.6 524.9,164.8 539.4,163.1 553.9,162.6 568.5,156.9 583.0,158.1 597.5,157.8 612.0,167.4" fill="none" stroke="#ec7a08" stroke-width="1.8"/><polyline points="46.0,179.3 60.5,174.5 75.0,173.2 89.5,176.2 104.1,175.4 118.6,179.5 133.1,176.8 147.6,173.0 162.1,173.7 176.6,173.5 191.1,172.7 205.6,177.8 220.2,178.7 234.7,178.4 249.2,175.8 263.7,174.7 278.2,172.9 292.7,174.4 307.2,175.0 321.7,174.1 336.3,176.3 350.8,175.6 365.3,179.2 379.8,174.0 394.3,177.9 408.8,173.1 423.3,175.0 437.8,177.4 452.4,178.6 466.9,177.7 481.4,175.0 495.9,174.6 510.4,178.7 524.9,179.0 539.4,175.8 553.9,175.4 568.5,176.8 583.0,177.9 597.5,175.3 612.0,179.4" fill="none" stroke="#5752d1" stroke-width="1.8"/></svg><div class="legend"><span><i style="background:#0066cc"></i>/</span><span><i style="background:#4cb140"></i>/commande</span><span><i style="background:#ec7a08"></i>/erreur</span><span><i style="background:#5752d1"></i>/lent</span></div></div><div class="panel dark"><div class="pt">Latence p50 / p95 / p99</div><svg viewBox="0 0 620 210" class="chart"><line x1="46" x2="612" y1="8.0" y2="8.0" stroke="#2c3036"/><text x="40" y="12.0" text-anchor="end" font-size="10" fill="#9fa7b3">2.5</text><line x1="46" x2="612" y1="53.5" y2="53.5" stroke="#2c3036"/><text x="40" y="57.5" text-anchor="end" font-size="10" fill="#9fa7b3">1.88</text><line x1="46" x2="612" y1="99.0" y2="99.0" stroke="#2c3036"/><text x="40" y="103.0" text-anchor="end" font-size="10" fill="#9fa7b3">1.25</text><line x1="46" x2="612" y1="144.5" y2="144.5" stroke="#2c3036"/><text x="40" y="148.5" text-anchor="end" font-size="10" fill="#9fa7b3">0.62</text><line x1="46" x2="612" y1="190.0" y2="190.0" stroke="#2c3036"/><text x="40" y="194.0" text-anchor="end" font-size="10" fill="#9fa7b3">0</text><text x="46.0" y="206" text-anchor="middle" font-size="10" fill="#9fa7b3">09:30</text><text x="234.7" y="206" text-anchor="middle" font-size="10" fill="#9fa7b3">09:40</text><text x="423.3" y="206" text-anchor="middle" font-size="10" fill="#9fa7b3">09:50</text><text x="612.0" y="206" text-anchor="end" font-size="10" fill="#9fa7b3">10:00</text><polyline points="46.0,181.8 60.5,181.4 75.0,179.9 89.5,180.8 104.1,180.1 118.6,181.3 133.1,182.0 147.6,182.0 162.1,179.9 176.6,180.7 191.1,181.8 205.6,182.7 220.2,181.3 234.7,180.8 249.2,181.5 263.7,182.0 278.2,180.8 292.7,180.0 307.2,182.1 321.7,182.6 336.3,181.7 350.8,181.5 365.3,180.7 379.8,182.1 394.3,180.4 408.8,180.6 423.3,181.2 437.8,182.1 452.4,179.9 466.9,181.8 481.4,180.3 495.9,182.0 510.4,182.1 524.9,180.5 539.4,181.9 553.9,179.9 568.5,181.3 583.0,182.2 597.5,182.1 612.0,181.5" fill="none" stroke="#0066cc" stroke-width="1.8"/><polyline points="46.0,161.1 60.5,159.1 75.0,164.9 89.5,163.1 104.1,164.4 118.6,158.9 133.1,164.9 147.6,165.6 162.1,165.5 176.6,163.1 191.1,159.4 205.6,159.5 220.2,160.6 234.7,158.7 249.2,159.2 263.7,163.6 278.2,164.6 292.7,159.2 307.2,160.5 321.7,165.7 336.3,161.1 350.8,163.2 365.3,163.3 379.8,163.6 394.3,164.7 408.8,166.0 423.3,163.9 437.8,163.4 452.4,159.0 466.9,165.1 481.4,159.0 495.9,164.5 510.4,163.4 524.9,160.0 539.4,160.0 553.9,162.8 568.5,165.6 583.0,162.5 597.5,163.3 612.0,159.3" fill="none" stroke="#4cb140" stroke-width="1.8"/><polyline points="46.0,86.9 60.5,79.4 75.0,56.2 89.5,94.0 104.1,77.4 118.6,59.9 133.1,61.9 147.6,93.6 162.1,93.8 176.6,92.6 191.1,55.2 205.6,84.1 220.2,62.7 234.7,56.1 249.2,80.5 263.7,83.5 278.2,53.5 292.7,68.4 307.2,83.9 321.7,64.1 336.3,81.5 350.8,83.3 365.3,95.2 379.8,62.4 394.3,55.3 408.8,67.7 423.3,54.2 437.8,94.3 452.4,85.1 466.9,74.6 481.4,53.6 495.9,53.7 510.4,78.5 524.9,84.4 539.4,76.6 553.9,73.8 568.5,54.8 583.0,87.4 597.5,60.3 612.0,63.1" fill="none" stroke="#ec7a08" stroke-width="1.8"/></svg><div class="legend"><span><i style="background:#0066cc"></i>p50</span><span><i style="background:#4cb140"></i>p95</span><span><i style="background:#ec7a08"></i>p99</span></div></div><div class="panel dark"><div class="pt">Commandes sur 15 min par produit</div><svg viewBox="0 0 400 180" class="chart"><rect x="40" y="54" width="50" height="96" rx="2" fill="#0066cc"/><text x="65" y="168" text-anchor="middle" font-size="11" fill="#9fa7b3">clavier</text><rect x="130" y="46" width="50" height="104" rx="2" fill="#4cb140"/><text x="155" y="168" text-anchor="middle" font-size="11" fill="#9fa7b3">souris</text><rect x="220" y="62" width="50" height="88" rx="2" fill="#ec7a08"/><text x="245" y="168" text-anchor="middle" font-size="11" fill="#9fa7b3">ecran</text><rect x="310" y="50" width="50" height="100" rx="2" fill="#5752d1"/><text x="335" y="168" text-anchor="middle" font-size="11" fill="#9fa7b3">casque</text></svg></div><div class="panel dark"><div class="pt">Mémoire par pod</div><svg viewBox="0 0 620 210" class="chart"><line x1="46" x2="612" y1="8.0" y2="8.0" stroke="#2c3036"/><text x="40" y="12.0" text-anchor="end" font-size="10" fill="#9fa7b3">64 Mi</text><line x1="46" x2="612" y1="53.5" y2="53.5" stroke="#2c3036"/><text x="40" y="57.5" text-anchor="end" font-size="10" fill="#9fa7b3">48 Mi</text><line x1="46" x2="612" y1="99.0" y2="99.0" stroke="#2c3036"/><text x="40" y="103.0" text-anchor="end" font-size="10" fill="#9fa7b3">32 Mi</text><line x1="46" x2="612" y1="144.5" y2="144.5" stroke="#2c3036"/><text x="40" y="148.5" text-anchor="end" font-size="10" fill="#9fa7b3">16 Mi</text><line x1="46" x2="612" y1="190.0" y2="190.0" stroke="#2c3036"/><text x="40" y="194.0" text-anchor="end" font-size="10" fill="#9fa7b3">0 Mi</text><text x="46.0" y="206" text-anchor="middle" font-size="10" fill="#9fa7b3">09:30</text><text x="234.7" y="206" text-anchor="middle" font-size="10" fill="#9fa7b3">09:40</text><text x="423.3" y="206" text-anchor="middle" font-size="10" fill="#9fa7b3">09:50</text><text x="612.0" y="206" text-anchor="end" font-size="10" fill="#9fa7b3">10:00</text><polyline points="46.0,67.8 60.5,68.1 75.0,69.4 89.5,71.6 104.1,71.5 118.6,71.0 133.1,67.3 147.6,73.2 162.1,72.0 176.6,67.1 191.1,71.3 205.6,72.7 220.2,72.8 234.7,68.3 249.2,70.1 263.7,64.3 278.2,65.0 292.7,64.0 307.2,70.0 321.7,71.4 336.3,71.2 350.8,67.6 365.3,65.6 379.8,67.7 394.3,69.4 408.8,67.7 423.3,65.8 437.8,65.2 452.4,64.5 466.9,63.5 481.4,64.9 495.9,69.4 510.4,63.1 524.9,67.6 539.4,65.2 553.9,66.7 568.5,63.4 583.0,67.9 597.5,67.3 612.0,67.2" fill="none" stroke="#0066cc" stroke-width="1.8"/><polyline points="46.0,67.8 60.5,61.5 75.0,63.9 89.5,65.9 104.1,65.2 118.6,60.0 133.1,64.0 147.6,66.2 162.1,61.1 176.6,62.3 191.1,59.3 205.6,66.7 220.2,63.4 234.7,60.3 249.2,60.0 263.7,59.2 278.2,66.5 292.7,64.2 307.2,65.6 321.7,64.8 336.3,58.0 350.8,61.2 365.3,58.1 379.8,62.7 394.3,58.3 408.8,61.8 423.3,63.2 437.8,58.7 452.4,57.1 466.9,64.1 481.4,59.8 495.9,59.4 510.4,62.7 524.9,61.3 539.4,63.1 553.9,62.4 568.5,61.8 583.0,58.8 597.5,58.2 612.0,61.9" fill="none" stroke="#4cb140" stroke-width="1.8"/></svg><div class="legend"><span><i style="background:#0066cc"></i>boutique-…-qm8tz</span><span><i style="background:#4cb140"></i>boutique-…-xk2lp</span></div></div></div></div></div><figcaption><span class="tag">Illustration (rendu indicatif)</span> Le Grafana du projet avec le dashboard décrit par la ressource <code>GrafanaDashboard</code>. Les seuils colorent le taux d'erreur en orange au-dessus de 5 %.</figcaption></figure>
+<div class="callout">
+<p><strong>À retenir</strong> : l'opérateur réapplique régulièrement le contenu de la ressource. Une modification faite à la souris dans Grafana sera écrasée. La bonne pratique : construire un panneau dans l'interface, <strong>Export → Export as JSON</strong>, puis recopier le JSON dans la ressource <code>GrafanaDashboard</code> (et dans Git).</p>
+</div>
+<h3>7.5 Comparer les deux approches</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Critère</th>
+<th>Console OKD (étape 6)</th>
+<th>Grafana Operator (étape 7)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Installation</td>
+<td>Rien, intégré à OKD</td>
+<td>Un opérateur + une instance par projet</td>
+</tr>
+<tr>
+<td>Où vit la définition</td>
+<td>ConfigMap dans <code>openshift-config-managed</code></td>
+<td>Ressource dans votre projet</td>
+</tr>
+<tr>
+<td>Droits nécessaires</td>
+<td>Accès à un namespace système</td>
+<td>Uniquement votre projet</td>
+</tr>
+<tr>
+<td>Types de panneaux</td>
+<td>Peu (graph, singlestat, table…)</td>
+<td>Tous ceux de Grafana (stat, barchart, seuils de couleur…)</td>
+</tr>
+<tr>
+<td>Isolation entre candidats</td>
+<td>Par discipline (filtre <code>namespace</code> dans chaque requête)</td>
+<td>Imposée (paramètre <code>namespace</code> + jeton du projet)</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Exercice</strong> : ajoutez au dashboard Grafana un panneau « CPU par pod » et un panneau « Erreurs 5xx / s par route », en choisissant vous-même <code>gridPos</code>.</p>
+</section><section class="card"><h2 id="etape8">Étape 8 – Bonus : alertes</h2>
+<p class="who">Candidat · 30 min</p>
+
+<p>Un dashboard se regarde, une alerte prévient. On transforme 3 panneaux du dashboard en règles d'alerte avec une <code>PrometheusRule</code>.</p>
+<div class="code"><div class="clang">bash<button class="copy">Copier</button></div><pre><code class="language-bash">cat &lt;&lt;'EOF' | oc apply -n $NS -f -
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: boutique-alertes
+spec:
+  groups:
+  - name: boutique
+    rules:
+    - alert: BoutiqueIndisponible
+      expr: sum(up{job=&quot;boutique&quot;}) == 0 or absent(up{job=&quot;boutique&quot;})
+      for: 1m
+      labels:
+        severity: critical
+      annotations:
+        summary: &quot;La boutique ne répond plus&quot;
+        description: &quot;Aucun pod boutique n'est collecté depuis 1 minute.&quot;
+    - alert: BoutiqueTauxErreurEleve
+      expr: |
+        sum(rate(boutique_http_requests_total{code=~&quot;5..&quot;}[5m]))
+          / sum(rate(boutique_http_requests_total[5m])) &gt; 0.10
+      for: 2m
+      labels:
+        severity: warning
+      annotations:
+        summary: &quot;Plus de 10 % d'erreurs sur la boutique&quot;
+        description: &quot;{{ $value | humanizePercentage }} des requêtes échouent.&quot;
+    - alert: BoutiqueLatenceElevee
+      expr: |
+        histogram_quantile(0.95,
+          sum by (le) (rate(boutique_http_request_duration_seconds_bucket[5m]))) &gt; 1
+      for: 3m
+      labels:
+        severity: warning
+      annotations:
+        summary: &quot;Latence p95 supérieure à 1 s&quot;
+        description: &quot;p95 actuel : {{ $value | humanizeDuration }}.&quot;
+EOF
+
+oc get prometheusrule -n $NS
+</code></pre></div>
+<p>Le heredoc est entre apostrophes pour protéger <code>{{ $value }}</code>, qui est évalué par Prometheus. Aucune requête ne précise le namespace : une règle déclarée dans un projet ne voit que les métriques de ce projet.</p>
+<p>Où voir les alertes : <strong>Developer → Observe → Alerts</strong> (votre projet sélectionné). Une alerte passe par l'état <strong>Pending</strong> pendant la durée <code>for</code>, puis <strong>Firing</strong>.</p>
+<figure class="shot"><div class="console">
+<div class="browser"><span></span><span></span><span></span><div class="url">https://console-openshift-console.apps.&lt;votre-cluster&gt;/</div></div>
+<div class="mast"><b class="okd">OKD</b><div class="mast-r"><span>🔔</span><span>?</span><span>candidat01 ▾</span></div></div>
+<div class="cbody"><nav class="cnav"><div class="persp">⚙ Developer ▾</div><ul><li class="">+Add</li><li class="">Topology</li><li class="on">Observe</li><li class="">Search</li><li class="">Builds</li><li class="">Helm</li><li class="">Project</li><li class="">ConfigMaps</li><li class="">Secrets</li></ul></nav>
+<main class="cmain"><div class="proj">Project: <b>candidat01</b> ▾</div><h3 class="ctitle">Observe</h3><div class="ctabs"><span class="">Dashboard</span><span class="">Metrics</span><span class="on">Alerts</span><span class="">Silences</span><span class="">Events</span></div><div class="qbar"><span class="btn ghost">▼ Filter</span><span class="chip">Alert State : Firing ✕</span><span class="chip">Pending ✕</span></div>
+<table class="ctable"><tr><th>Name</th><th>Severity</th><th>State</th><th>Description</th></tr>
+<tr><td><span class="badge">AL</span> BoutiqueTauxErreurEleve</td><td>⚠ Warning</td><td><b class="firing">🔔 Firing</b><br><small>depuis 3 min</small></td><td>14.2% des requêtes échouent.</td></tr>
+<tr><td><span class="badge">AL</span> BoutiqueLatenceElevee</td><td>⚠ Warning</td><td><b class="pending">⏳ Pending</b><br><small>depuis 1 min</small></td><td>p95 actuel : 1.42s.</td></tr></table></div></main></div></div><figcaption><span class="tag">Illustration (rendu indicatif)</span> <b>Observe → Alerts</b> pendant les tests de l'étape 8.1 : une alerte en Firing, une autre encore en Pending.</figcaption></figure>
+<h3>8.1 Déclencher chaque alerte</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Alerte</th>
+<th>Comment la déclencher</th>
+<th>Délai avant Firing</th>
+<th>Retour à la normale</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>BoutiqueTauxErreurEleve</td>
+<td><code>while true; do curl -s -o /dev/null $URL/erreur; sleep 0.2; done</code> (Ctrl+C pour arrêter)</td>
+<td>environ 2 à 4 min</td>
+<td>Arrêter la boucle</td>
+</tr>
+<tr>
+<td>BoutiqueLatenceElevee</td>
+<td><code>for i in $(seq 1 300); do curl -s -o /dev/null $URL/lent &amp; sleep 0.3; done; wait</code></td>
+<td>environ 3 à 5 min</td>
+<td>Attendre la fin de la boucle</td>
+</tr>
+<tr>
+<td>BoutiqueIndisponible</td>
+<td><code>oc scale deployment boutique --replicas=0 -n $NS</code></td>
+<td>environ 1 à 2 min</td>
+<td><code>oc scale deployment boutique --replicas=2 -n $NS</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Pendant chaque test, gardez le dashboard ouvert : le panneau correspondant doit franchir le seuil au moment où l'alerte passe en Pending.</p>
+<h3>Questions</h3>
+<ol>
+<li>Pourquoi <code>absent(...)</code> est-il nécessaire dans <code>BoutiqueIndisponible</code> quand les pods sont à 0 ?</li>
+<li>À quoi sert <code>for</code> ? Que se passerait-il avec <code>for: 0s</code> et un pic d'erreurs de 10 secondes ?</li>
+</ol>
+</section><section class="card"><h2 id="depannage">Dépannage</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Symptôme</th>
+<th>Cause probable</th>
+<th>Vérification / correction</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Le build échoue sur <code>pip install</code></td>
+<td>Pas d'accès Internet depuis les builds</td>
+<td>Utiliser un miroir PyPI interne, ou construire l'image ailleurs et la pousser sur le registre Harbor</td>
+</tr>
+<tr>
+<td>Pod en <code>CrashLoopBackOff</code></td>
+<td>Erreur Python dans <code>app.py</code></td>
+<td><code>oc logs deploy/boutique -n $NS</code></td>
+</tr>
+<tr>
+<td><code>up{job="boutique"}</code> ne renvoie rien</td>
+<td>Le ServiceMonitor ne trouve pas le Service</td>
+<td>Labels du Service = <code>selector</code> du ServiceMonitor ? Nom du port = <code>web</code> des deux côtés ? <code>oc get endpoints boutique</code> non vide ?</td>
+</tr>
+<tr>
+<td>Toujours rien après 2 min</td>
+<td>Monitoring utilisateur non actif, ou projet exclu</td>
+<td>Formateur : pods dans <code>openshift-user-workload-monitoring</code> ; <code>oc get ns $NS --show-labels</code> ne doit pas contenir <code>openshift.io/user-monitoring=false</code></td>
+</tr>
+<tr>
+<td><code>forbidden</code> à la création du ServiceMonitor</td>
+<td>Rôle <code>monitoring-edit</code> manquant</td>
+<td>Étape 0.2</td>
+</tr>
+<tr>
+<td><code>forbidden</code> à l'<code>oc apply</code> du dashboard</td>
+<td>Nom de ConfigMap différent de <code>dashboard-$NS</code>, ou rôles de l'étape 0.3 absents</td>
+<td><code>oc auth can-i update configmap/dashboard-$NS -n openshift-config-managed</code></td>
+</tr>
+<tr>
+<td>Dashboard absent de la liste</td>
+<td>JSON invalide ou labels manquants</td>
+<td>Validation <code>python3 -m json.tool</code> de l'étape 6.2 ; labels <code>console.openshift.io/...</code> ; recharger la page</td>
+</tr>
+<tr>
+<td>Panneaux « No datapoints »</td>
+<td>Mauvais namespace dans la requête, ou générateur arrêté</td>
+<td>Tester la requête dans Observe → Metrics ; <code>oc get pods -l app=generateur-trafic</code></td>
+</tr>
+<tr>
+<td>Grafana : erreur 401/403 sur la source</td>
+<td>Jeton vide ou compte de service sans droit <code>view</code></td>
+<td><code>oc get secret grafana-lecteur-token -o yaml</code> ; <code>oc get rolebinding -n $NS</code></td>
+</tr>
+<tr>
+<td>Grafana : erreur 400 « namespace »</td>
+<td><code>customQueryParameters</code> absent</td>
+<td>Étape 7.3</td>
+</tr>
+<tr>
+<td>Alerte bloquée en Pending</td>
+<td>Condition pas tenue pendant toute la durée <code>for</code></td>
+<td>Prolonger la boucle de test</td>
+</tr>
+</tbody>
+</table></div>
+</section><section class="card"><h2 id="livrables">Livrables et nettoyage</h2>
+<h3>Grille de validation</h3>
+<p>Chaque candidat montre au formateur, dans son projet :</p>
+<ul>
+<li class="task"><label><input type="checkbox"> 2 pods <code>boutique</code> Running et la route qui répond (étape 2)</label></li>
+<li class="task"><label><input type="checkbox"> <code>up{job="boutique"}</code> = 1 pour chaque pod dans Observe → Metrics (étape 3)</label></li>
+<li class="task"><label><input type="checkbox"> Les réponses aux questions et exercices des étapes 1, 3 et 5</label></li>
+<li class="task"><label><input type="checkbox"> Le dashboard console « Boutique - $NS » avec ses 5 lignes, qui réagit au <code>oc scale</code> (étape 6)</label></li>
+<li class="task"><label><input type="checkbox"> L'instance Grafana et son dashboard avec les panneaux ajoutés en exercice (étape 7)</label></li>
+<li class="task"><label><input type="checkbox"> Bonus : au moins une alerte passée en Firing, avec capture d'écran (étape 8)</label></li>
+<li class="task"><label><input type="checkbox"> Les fichiers (<code>app.py</code>, <code>Dockerfile</code>, YAML) poussés dans son dépôt Git personnel</label></li>
+</ul>
+<h3>Nettoyage candidat</h3>
+<div class="code"><div class="clang">bash<button class="copy">Copier</button></div><pre><code class="language-bash">oc delete grafanadashboard,grafanadatasource,grafana --all -n $NS
+oc delete prometheusrule boutique-alertes -n $NS
+oc delete servicemonitor boutique -n $NS
+oc delete deployment boutique generateur-trafic -n $NS
+oc delete service,route boutique -n $NS
+oc delete buildconfig,imagestream boutique -n $NS
+oc delete secret grafana-lecteur-token -n $NS
+oc delete serviceaccount grafana-lecteur -n $NS
+oc delete configmap dashboard-$NS -n openshift-config-managed
+</code></pre></div>
+<h3>Nettoyage formateur</h3>
+<div class="code"><div class="clang">bash<button class="copy">Copier</button></div><pre><code class="language-bash"># Supprimer uniquement les dashboards des candidats (jamais par label :
+# les dashboards intégrés à OKD portent les mêmes labels)
+for i in $(seq -w 1 20); do
+  oc -n openshift-config-managed delete configmap dashboard-candidat$i --ignore-not-found
+  oc -n openshift-config-managed delete rolebinding,role dashboard-candidat$i --ignore-not-found
+done
+oc -n openshift-config-managed delete rolebinding,role dashboard-create
+</code></pre></div></section>
+  <footer>Khlifi Houcem / Lead DevSecOps &amp; Cloud · TP OKD – Dashboard de supervision · Les illustrations de console sont indicatives : le rendu exact dépend de la version d'OKD.</footer>
+</main>
+<a class="top" href="#" title="Haut de page">↑</a>
+<script>
+// Boutons « Copier »
+document.querySelectorAll('.copy').forEach(function(b){
+  b.addEventListener('click',function(){
+    var txt=b.closest('.code').querySelector('code').innerText;
+    var done=function(){b.textContent='Copié ✓';b.classList.add('ok');setTimeout(function(){b.textContent='Copier';b.classList.remove('ok');},1500);};
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(done,function(){fallback(txt);done();});}
+    else{fallback(txt);done();}
+  });
+});
+function fallback(t){var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');}catch(e){}a.remove();}
+// Sommaire actif + progression
+var links=[].slice.call(document.querySelectorAll('.side nav a'));
+var heads=links.map(function(a){return document.getElementById(a.dataset.id);});
+function onScroll(){
+  var y=window.scrollY+120, cur=0;
+  heads.forEach(function(h,i){if(h&&h.getBoundingClientRect().top+window.scrollY<=y)cur=i;});
+  links.forEach(function(a,i){a.classList.toggle('on',i===cur);a.classList.toggle('done',i<cur);});
+  var max=document.documentElement.scrollHeight-window.innerHeight;
+  var p=max>0?Math.round(window.scrollY/max*100):0;
+  document.getElementById('bar').style.width=p+'%';document.getElementById('pct').textContent=p+' %';
+}
+window.addEventListener('scroll',onScroll,{passive:true});onScroll();
+links.forEach(function(a){a.addEventListener('click',function(){document.querySelector('.side').classList.remove('open');});});
+// Cases à cocher mémorisées dans le navigateur
+var boxes=[].slice.call(document.querySelectorAll('li.task input'));
+var KEY='tp-okd-dashboard-checks';
+try{var saved=JSON.parse(localStorage.getItem(KEY)||'[]');boxes.forEach(function(c,i){c.checked=!!saved[i];});}catch(e){}
+boxes.forEach(function(c){c.addEventListener('change',function(){try{localStorage.setItem(KEY,JSON.stringify(boxes.map(function(x){return x.checked;})));}catch(e){}});});
+</script>
+</body>
+</html>
